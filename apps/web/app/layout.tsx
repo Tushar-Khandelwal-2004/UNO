@@ -17,7 +17,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <body className={nunito.variable}>{children}</body>
+      <body className={`${nunito.variable} min-h-screen overflow-hidden bg-uno-background font-sans text-uno-text`}>{children}</body>
     </html>
   );
 }

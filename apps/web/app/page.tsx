@@ -24,6 +24,12 @@ export default function HomePage() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [socket, setSocket] = useState<Socket | null>(null);
+  const [kickedMessage, setKickedMessage] = useState("");
+
+  useEffect(() => {
+    const message = window.localStorage.getItem("uno-kicked-message");
+    if (message) { setKickedMessage(message); window.localStorage.removeItem("uno-kicked-message"); }
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -74,7 +80,8 @@ export default function HomePage() {
           <span className="text-xs font-extrabold uppercase tracking-[.16em] text-uno-muted">Private rooms · No sign-in</span>
         </div>
         <h1 className="m-0 text-5xl font-extrabold tracking-[-.06em] sm:text-7xl">Ready to play?</h1>
-        <p className="mb-9 mt-3 max-w-md text-base leading-7 text-uno-muted">Create a room for your friends or join an existing game with a room code.</p>
+        <p className="mb-4 mt-3 max-w-md text-base leading-7 text-uno-muted">Create a room for your friends or join an existing game with a room code.</p>
+        {kickedMessage ? <p role="alert" className="mb-5 rounded-button border border-red-300/30 bg-red-500/15 px-3 py-2 text-sm font-extrabold text-red-100">{kickedMessage}</p> : null}
 
         {mode === "choose" ? (
           <div className="grid gap-3">

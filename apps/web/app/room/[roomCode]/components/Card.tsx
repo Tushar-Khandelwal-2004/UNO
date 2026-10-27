@@ -3,15 +3,6 @@
 import type { ButtonHTMLAttributes, CSSProperties, ReactNode } from "react";
 import type { Card as UnoCard } from "@uno/game-engine";
 
-const CARD_BASE = "relative isolate grid shrink-0 place-items-center overflow-hidden rounded-card border-[3px] border-white text-white shadow-card transition-transform duration-150 ease-out focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-uno-accent/80";
-const CARD_TONES: Record<UnoCard["color"], string> = {
-  red: "bg-gradient-to-br from-card-red-start to-card-red-end",
-  yellow: "bg-gradient-to-br from-card-yellow-start to-card-yellow-end",
-  green: "bg-gradient-to-br from-card-green-start to-card-green-end",
-  blue: "bg-gradient-to-br from-card-blue-start to-card-blue-end",
-  wild: "bg-gradient-to-br from-card-wild-start to-card-wild-end",
-};
-
 export type CardVariant = "hand" | "discard" | "ghost" | "picker";
 
 interface CardProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -24,6 +15,14 @@ interface CardProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   cardStyle?: CSSProperties;
   children?: ReactNode;
 }
+
+const FACE: Record<UnoCard["color"], { background: string; text: string; glow: string }> = {
+  red: { background: "bg-card-red-start", text: "text-card-red-end", glow: "var(--color-card-red-end)" },
+  yellow: { background: "bg-card-yellow-start", text: "text-card-yellow-end", glow: "var(--color-card-yellow-end)" },
+  green: { background: "bg-card-green-start", text: "text-card-green-end", glow: "var(--color-card-green-end)" },
+  blue: { background: "bg-card-blue-start", text: "text-card-blue-end", glow: "var(--color-card-blue-end)" },
+  wild: { background: "bg-card-wild-start", text: "text-card-wild-end", glow: "#111827" },
+};
 
 function cn(...classes: Array<string | false | null | undefined>): string {
   return classes.filter(Boolean).join(" ");
@@ -44,46 +43,51 @@ export function cardAriaLabel(card: UnoCard): string {
 }
 
 function CardIcon({ card }: { card: UnoCard }) {
-  if (card.kind === "number") return <span className="card-number">{card.value}</span>;
-  if (card.kind === "wild" || card.kind === "wildDraw4") return <span className="wild-icon"><span className="bg-red-500" /><span className="bg-yellow-300" /><span className="bg-blue-500" /><span className="bg-green-500" />{card.kind === "wildDraw4" ? <b>+4</b> : null}</span>;
-  if (card.kind === "skip") return <svg aria-hidden="true" className="card-svg" viewBox="0 0 64 64" fill="none"><circle cx="32" cy="32" r="22" stroke="currentColor" strokeWidth="6" /><path d="M17 47 47 17" stroke="currentColor" strokeWidth="7" strokeLinecap="round" /></svg>;
-  if (card.kind === "reverse") return <svg aria-hidden="true" className="card-svg" viewBox="0 0 64 64" fill="none"><path d="M12 24h35m0 0-9-9m9 9-9 9M52 40H17m0 0 9-9m-9 9 9 9" stroke="currentColor" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" /></svg>;
-  return <svg aria-hidden="true" className="card-svg" viewBox="0 0 64 64" fill="none"><rect x="15" y="15" width="25" height="30" rx="4" stroke="currentColor" strokeWidth="5" /><path d="M26 11h23v30" stroke="currentColor" strokeWidth="5" /><path d="M45 25v14m-7-7h14" stroke="currentColor" strokeWidth="5" strokeLinecap="round" /></svg>;
+  if (card.kind === "number") {
+    return <span className={cn("relative z-10 font-black leading-none tracking-[-.12em] [text-shadow:0_1px_0_white,0_-1px_0_white,1px_0_white,-1px_0_white]", FACE[card.color].text, card.value && card.value >= 10 ? "text-4xl" : "text-6xl")} data-card-main-value>{card.value}</span>;
+  }
+  if (card.kind === "wild" || card.kind === "wildDraw4") {
+    return <span className="relative z-10 grid h-[46%] w-[46%] rotate-[-22deg] grid-cols-2 grid-rows-2 overflow-hidden rounded-[35%] border-2 border-white shadow-sm" aria-hidden="true"><span className="bg-red-500" /><span className="bg-yellow-300" /><span className="bg-blue-500" /><span className="bg-green-500" />{card.kind === "wildDraw4" ? <b className="absolute inset-0 grid place-items-center rotate-[22deg] text-xl font-black text-white [text-shadow:0_1px_2px_black]">+4</b> : null}</span>;
+  }
+  if (card.kind === "skip") return <svg aria-hidden="true" className="relative z-10 h-[42%] w-[42%] text-white" viewBox="0 0 64 64" fill="none"><circle cx="32" cy="32" r="22" stroke="currentColor" strokeWidth="7" /><path d="M17 47 47 17" stroke="currentColor" strokeWidth="8" strokeLinecap="round" /></svg>;
+  if (card.kind === "reverse") return <svg aria-hidden="true" className="relative z-10 h-[44%] w-[44%] text-white" viewBox="0 0 64 64" fill="none"><path d="M10 23h37m0 0-9-9m9 9-9 9M54 41H17m0 0 9-9m-9 9 9 9" stroke="currentColor" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" /></svg>;
+  return <svg aria-hidden="true" className="relative z-10 h-[44%] w-[44%] text-white" viewBox="0 0 64 64" fill="none"><rect x="12" y="15" width="27" height="32" rx="5" stroke="currentColor" strokeWidth="6" /><path d="M25 10h25v32" stroke="currentColor" strokeWidth="6" /><path d="M45 25v15m-7.5-7.5h15" stroke="currentColor" strokeWidth="6" strokeLinecap="round" /></svg>;
 }
 
 export function Card({ card, variant = "hand", legal = false, isMyTurn = false, selected = false, shaking = false, cardStyle, className, children, ...buttonProps }: CardProps) {
   const interactive = variant === "hand";
-  const stateClasses = interactive
+  const state = interactive
     ? isMyTurn
       ? legal
-        ? "legal-card cursor-grab hover:z-40 hover:-translate-y-3 hover:shadow-card-hover active:cursor-grabbing"
-        : "cursor-not-allowed brightness-[.6] saturate-[.7]"
-      : "cursor-default brightness-75 saturate-75"
+        ? "cursor-grab hover:z-40 hover:-translate-y-3 hover:shadow-card-hover active:cursor-grabbing"
+        : "cursor-not-allowed brightness-[.65] saturate-[.85]"
+      : "cursor-default brightness-[.72] saturate-[.82]"
     : "cursor-default";
   const { style: buttonStyle, ...restButtonProps } = buttonProps;
-  const style = { ...cardStyle, ...buttonStyle, "--card-glow": `var(--color-card-${card.color}-end)` } as CSSProperties;
+  const style = { ...cardStyle, ...buttonStyle, "--card-glow": FACE[card.color].glow } as CSSProperties;
   return (
     <button
       type="button"
       data-card-id={card.id}
       data-card-legal={legal}
+      data-card-surface
       aria-label={cardAriaLabel(card)}
       aria-pressed={selected}
       aria-disabled={interactive && (!isMyTurn || !legal)}
-      className={cn(CARD_BASE, CARD_TONES[card.color], `h-[var(--card-height)] w-[var(--card-width)]`, stateClasses, selected && "z-40 -translate-y-3 scale-[1.04] shadow-card-hover ring-4 ring-uno-accent", shaking && "card-shake", variant === "discard" && "shadow-card-hover", variant === "ghost" && "pointer-events-none scale-[1.08] shadow-[0_22px_38px_rgb(0_0_0_/_55%)]", variant === "picker" && "h-36 w-24", className)}
+      className={cn("relative isolate grid shrink-0 place-items-center overflow-hidden rounded-card border-[3px] border-white bg-clip-padding shadow-card transition-transform duration-150 ease-out focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-uno-accent/80 motion-reduce:transition-none", FACE[card.color].background, `h-[var(--card-height)] w-[var(--card-width)]`, state, selected && "z-40 -translate-y-3 scale-[1.04] shadow-card-hover ring-4 ring-uno-accent", shaking && "animate-[card-shake_150ms_ease-in-out]", variant === "discard" && "shadow-card-hover", variant === "ghost" && "pointer-events-none scale-[1.08] shadow-[0_22px_38px_rgb(0_0_0_/_55%)]", variant === "picker" && "[--card-width:96px] [--card-height:141px]", className)}
       style={style}
       {...restButtonProps}
     >
-      <span className="card-oval" />
-      <span className="card-corner">{cardLabel(card)}</span>
+      <span className="absolute inset-[13%_10%] rotate-[-22deg] rounded-[50%] bg-white/95" />
+      <span className={cn("absolute left-[9%] top-[7%] z-10 text-[clamp(10px,1.5vw,16px)] font-black leading-none", FACE[card.color].text)}>{cardLabel(card)}</span>
       <CardIcon card={card} />
-      <span className="card-corner card-corner-bottom">{cardLabel(card)}</span>
-      {!legal && isMyTurn && interactive ? <span aria-hidden="true" className="card-slash" /> : null}
+      <span className={cn("absolute bottom-[7%] right-[9%] z-10 rotate-180 text-[clamp(10px,1.5vw,16px)] font-black leading-none", FACE[card.color].text)}>{cardLabel(card)}</span>
+      {!legal && isMyTurn && interactive ? <span aria-hidden="true" className="absolute inset-[8%] z-20 rotate-[-18deg] border-y-2 border-white/75" /> : null}
       {children}
     </button>
   );
 }
 
-export function CardBack({ dark = false, className }: { dark?: boolean; className?: string }) {
-  return <span className={cn("uno-card-back relative grid h-[var(--card-height)] w-[var(--card-width)] shrink-0 place-items-center overflow-hidden rounded-card border-[3px] border-white/80 shadow-card", dark ? "uno-card-back-dark" : "", className)} aria-hidden="true"><span className="card-back-logo">UNO</span></span>;
+export function CardBack({ dark = false, className, style, top = false }: { dark?: boolean; className?: string; style?: CSSProperties; top?: boolean }) {
+  return <span data-card-back data-card-top={top ? true : undefined} className={cn("relative grid h-[var(--card-height)] w-[var(--card-width)] shrink-0 place-items-center overflow-hidden rounded-card border-[3px] border-white/85 shadow-card", dark ? "bg-[repeating-linear-gradient(135deg,rgb(255_255_255_/_10%)_0_3px,transparent_3px_7px)] bg-[#152b43]" : "bg-[repeating-linear-gradient(135deg,#d3d4cf_0_3px,#a8aba8_3px_5px,#e8e9e4_5px_8px)] bg-[#b9bbb7]", className)} style={style} aria-hidden="true"><span className="absolute h-[62%] w-[78%] rotate-[-22deg] rounded-[50%] border-2 border-red-400 bg-red-600 shadow-inner" /><span className="relative z-10 rotate-[-22deg] text-[clamp(14px,2vw,24px)] font-black italic tracking-[-.08em] text-white [text-shadow:0_2px_2px_rgb(0_0_0_/_55%)]">UNO</span></span>;
 }

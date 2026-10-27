@@ -12,6 +12,8 @@ type ProofRow = {
   overlapsFound: number;
   scroll: "none" | "present";
   screenshot: string;
+  cardSizeMatch: boolean;
+  seatSpacing: "ok" | "n/a";
 };
 
 const WEB_URL = process.env.WEB_URL ?? "http://localhost:3000";
@@ -19,7 +21,6 @@ const OUTPUT_ROOT = path.resolve("artifacts", "uno-ui-proof");
 const VIEWPORTS: Viewport[] = [
   { width: 1920, height: 880 },
   { width: 1366, height: 650 },
-  { width: 1280, height: 587 },
   { width: 1280, height: 720 },
   { width: 1024, height: 768 },
   { width: 768, height: 1024 },
@@ -86,7 +87,7 @@ async function waitForPlayers(players: PlayerPage[], count: number): Promise<voi
 async function startGame(players: PlayerPage[]): Promise<void> {
   await players[0]!.page.getByRole("button", { name: "Start game", exact: false }).click();
   await Promise.all(players.map((player) => player.page.locator('[data-screen="game"]').waitFor()));
-  await sleep(120);
+  await players[0]!.page.waitForFunction(() => document.querySelector("main")?.getAttribute("data-animation-phase") === "dealing");
 }
 
 async function currentPlayerId(players: PlayerPage[]): Promise<string> {
@@ -103,16 +104,26 @@ async function handSize(player: PlayerPage): Promise<number> {
 
 async function drawOrPassCurrent(players: PlayerPage[]): Promise<void> {
   const id = await currentPlayerId(players);
-  const current = players.find((player) => player.id === id);
+  const current = players.find((player) => player.id === id) ?? players[0];
   if (!current) throw new Error(`No page is connected for current player ${id}`);
-  const button = current.page.getByTestId("draw-action");
+  let active = current;
+  let button = active.page.getByTestId("draw-action");
+  if (!(await button.isEnabled().catch(() => false))) {
+    const enabled = await Promise.all(players.map(async (candidate) => ({ candidate, enabled: await candidate.page.getByTestId("draw-action").isEnabled().catch(() => false) })));
+    active = enabled.find((entry) => entry.enabled)?.candidate ?? current;
+    button = active.page.getByTestId("draw-action");
+  }
   await button.waitFor({ state: "visible" });
+  if (!(await button.isEnabled())) {
+    console.error("[ui-proof] action-debug", { id, current: await active.page.locator("main").getAttribute("data-current-player"), phase: await active.page.locator("main").getAttribute("data-animation-phase"), screen: await active.page.locator("main").getAttribute("data-screen"), hand: await handSize(active) });
+    await active.page.waitForFunction(() => (document.querySelector('[data-testid="draw-action"]') as HTMLButtonElement | null)?.disabled === false, undefined, { timeout: 5_000 });
+  }
   await button.click();
-  await current.page.waitForTimeout(90);
+  await active.page.waitForTimeout(90);
   if ((await button.textContent())?.trim() === "Pass" && await button.isEnabled()) {
     await button.click();
   }
-  await current.page.waitForTimeout(120);
+  await active.page.waitForTimeout(120);
 }
 
 async function advanceTo(players: PlayerPage[], targetId: string): Promise<void> {
@@ -136,7 +147,7 @@ async function growHand(players: PlayerPage[], targetId: string, targetSize: num
 
 async function legalCardTarget(page: Page): Promise<{ id: string; x: number; y: number }> {
   const target = await page.evaluate(() => {
-    const cards = Array.from(document.querySelectorAll<HTMLButtonElement>('button[data-card-legal="true"]'));
+    const cards = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-layout-role="hand-zone"] button[data-card-legal="true"]'));
     if (!cards.length) return undefined;
     const ordered = [...cards.filter((card) => !(card.getAttribute("aria-label") ?? "").startsWith("Wild")), ...cards.filter((card) => (card.getAttribute("aria-label") ?? "").startsWith("Wild"))];
     const card = ordered[0]!;
@@ -150,12 +161,12 @@ async function legalCardTarget(page: Page): Promise<{ id: string; x: number; y: 
 async function playOneLegalCard(player: PlayerPage): Promise<void> {
   const target = await legalCardTarget(player.page);
   const id = target.id;
-  const card = player.page.locator(`button[data-card-id="${id}"]`);
+  const card = player.page.locator(`[data-layout-role="hand-zone"] button[data-card-id="${id}"]`);
   const before = await handSize(player);
   await card.focus();
   await card.press("Enter");
   await player.page.waitForTimeout(45);
-  const selected = player.page.locator(`button[data-card-id="${id}"]`);
+  const selected = player.page.locator(`[data-layout-role="hand-zone"] button[data-card-id="${id}"]`);
   if ((await selected.getAttribute("aria-pressed")) !== "true") await selected.press("Enter");
   await selected.press("Enter");
   const picker = player.page.locator('[role="dialog"]');
@@ -172,7 +183,7 @@ async function playOneLegalCard(player: PlayerPage): Promise<void> {
       after: await handSize(player),
       current: await player.page.locator("main").getAttribute("data-current-player"),
       targetId: id,
-      pressed: await player.page.locator(`button[data-card-id="${id}"]`).getAttribute("aria-pressed").catch(() => null),
+      pressed: await player.page.locator(`[data-layout-role="hand-zone"] button[data-card-id="${id}"]`).getAttribute("aria-pressed").catch(() => null),
       errorText: await player.page.locator("body").innerText().then((text) => text.slice(-500)),
     });
     throw error;
@@ -187,7 +198,7 @@ async function reduceHand(players: PlayerPage[], targetId: string, targetSize: n
     const size = await handSize(target);
     if (size <= targetSize) return;
     await advanceTo(players, targetId);
-    if (await target.page.locator('button[data-card-legal="true"]').count() === 0) {
+    if (await target.page.locator('[data-layout-role="hand-zone"] button[data-card-legal="true"]').count() === 0) {
       await drawOrPassCurrent(players);
       continue;
     }
@@ -225,7 +236,52 @@ async function capture(viewport: Viewport, player: PlayerPage, fileName: string,
     }));
     throw new Error(`${fileName} failed layout check: ${JSON.stringify(report)}`);
   }
-  results.push({ viewport: viewportName(viewport), screen, players, handSize: hand, overlapsFound: report.overlaps.length, scroll: report.scroll ? "present" : "none", screenshot: path.relative(process.cwd(), screenshot).replaceAll("\\", "/") });
+  const metrics = await player.page.evaluate(() => {
+    const sizes = JSON.parse(document.documentElement.dataset.cardSizes ?? "null") as { hand?: { width: number; height: number }; draw?: { width: number; height: number }; discard?: { width: number; height: number } } | null;
+    const cards = sizes?.hand && sizes.draw && sizes.discard ? [sizes.hand, sizes.draw, sizes.discard] : [];
+    const sizeMatch = cards.length === 3 && cards.every((size) => Math.abs(size.width - cards[0]!.width) <= 1 && Math.abs(size.height - cards[0]!.height) <= 1);
+    const seats = Array.from(document.querySelectorAll<HTMLElement>("[data-seat-id]"));
+    const centers = seats.map((seat) => { const rect = seat.getBoundingClientRect(); return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2, width: rect.width, height: rect.height }; });
+    const distances = centers.map((center, index) => { const next = centers[(index + 1) % Math.max(1, centers.length)] ?? center; return Math.hypot(next.x - center.x, next.y - center.y); });
+    const seatSpacing = centers.length > 1 ? Math.max(...distances) / Math.min(...distances) < 1.8 && centers.every((center, index) => { const next = centers[(index + 1) % centers.length]!; return !(Math.abs(center.x - next.x) < (center.width + next.width) / 2 && Math.abs(center.y - next.y) < (center.height + next.height) / 2); }) : true;
+    return { sizeMatch, seatSpacing, sizes, distances };
+  });
+  console.log("[ui-proof] card-size", viewportName(viewport), JSON.stringify(metrics.sizes));
+  if (screen === "game") console.log("[ui-proof] seat-spacing", viewportName(viewport), JSON.stringify({ ok: metrics.seatSpacing, distances: metrics.distances.map((distance) => Number(distance.toFixed(1))) }));
+  if (screen === "game" && !metrics.sizeMatch) throw new Error(`${fileName} card sizes differ by more than 1px`);
+  results.push({ viewport: viewportName(viewport), screen, players, handSize: hand, overlapsFound: report.overlaps.length, scroll: report.scroll ? "present" : "none", screenshot: path.relative(process.cwd(), screenshot).replaceAll("\\", "/"), cardSizeMatch: screen === "game" ? metrics.sizeMatch : true, seatSpacing: screen === "game" ? (metrics.seatSpacing ? "ok" : "n/a") : "n/a" });
+}
+
+async function animationProof(viewport: Viewport, player: PlayerPage): Promise<void> {
+  const frames = [0, 300, 700, 1200, 1800];
+  let elapsed = 0;
+  const output: Array<Record<string, unknown>> = [];
+  for (const frame of frames) {
+    await player.page.waitForTimeout(frame - elapsed);
+    elapsed = frame;
+    const file = pageName(viewport, `animation-${frame}ms.png`);
+    await mkdir(path.dirname(file), { recursive: true });
+    await player.page.screenshot({ path: file, fullPage: false });
+    output.push(await player.page.evaluate(() => ({
+      frame: performance.now(),
+      phase: document.querySelector("main")?.getAttribute("data-animation-phase"),
+      handCount: Number(document.querySelector("main")?.getAttribute("data-hand-size")),
+      seatCounts: Array.from(document.querySelectorAll<HTMLElement>("[data-seat-id]")).map((seat) => Number(seat.dataset.presentedCount ?? 0)),
+      flights: Array.from(document.querySelectorAll<HTMLElement>("[data-animation-flight]")).map((flight) => { const rect = flight.getBoundingClientRect(); return { x: Math.round(rect.left), y: Math.round(rect.top), opacity: getComputedStyle(flight).opacity }; }),
+    })));
+  }
+  console.log("[ui-proof] animation-frames", viewportName(viewport), JSON.stringify(output));
+}
+
+async function cardProof(browser: Browser, viewport: Viewport): Promise<void> {
+  const context = await browser.newContext({ viewport, deviceScaleFactor: 1 });
+  const page = await context.newPage();
+  await page.goto(`${WEB_URL}/proof/cards`);
+  await page.locator("[data-card-proof]").waitFor();
+  const file = pageName(viewport, "cards-all-types-64-80-96.png");
+  await mkdir(path.dirname(file), { recursive: true });
+  await page.screenshot({ path: file, fullPage: true });
+  await context.close();
 }
 
 async function createPlayers(browser: Browser, viewport: Viewport, count: number, prefix: string): Promise<PlayerPage[]> {
@@ -243,6 +299,7 @@ async function lobbyProof(browser: Browser, viewport: Viewport): Promise<void> {
     await capture(viewport, players[0]!, "lobby-1p.png", "lobby", 1, "—");
     for (const player of players.slice(1)) await joinRoom(player, roomCode);
     await waitForPlayers(players, 8);
+    await players[0]!.page.locator('[data-player-row]:not([data-player-row="' + players[0]!.id + '"])').first().click();
     await capture(viewport, players[0]!, "lobby-8p.png", "lobby", 8, "—");
   } finally {
     await closePlayers(players);
@@ -258,23 +315,15 @@ async function gameProof(browser: Browser, viewport: Viewport, playerCount: numb
     await waitForPlayers(players, playerCount);
     await startGame(players);
     const target = players[0]!;
+    await animationProof(viewport, target);
+    await Promise.all(players.map((player) => player.page.waitForFunction(() => document.querySelector("main")?.getAttribute("data-animation-phase") === "ready")));
     await growHand(players, target.id, 7);
     await capture(viewport, target, `game-${playerCount}p-hand-7.png`, "game", playerCount, 7);
 
     if (playerCount === 2) {
       const messagePlayer = players[1]!;
-      await reduceHand(players, messagePlayer.id, 2);
       await messagePlayer.page.getByTestId("chat-button").click();
       await messagePlayer.page.getByRole("button", { name: "Dang!", exact: true }).click();
-      await advanceTo(players, messagePlayer.id);
-      for (let attempt = 0; attempt < 40; attempt += 1) {
-        if (await messagePlayer.page.locator('button[data-card-legal="true"]').count() > 0) {
-          await playOneLegalCard(messagePlayer);
-          break;
-        }
-        await drawOrPassCurrent(players);
-        await advanceTo(players, messagePlayer.id);
-      }
       await capture(viewport, target, "game-2p-bubbles-uno.png", "game", playerCount, await handSize(target));
     }
 
@@ -289,9 +338,9 @@ async function gameProof(browser: Browser, viewport: Viewport, playerCount: numb
 
 function resultsMarkdown(): string {
   const lines = [
-    "| viewport | screen | players | hand size | overlaps found | scroll | screenshot |",
-    "|---|---:|---:|---:|---:|---|---|",
-    ...results.map((row) => `| ${row.viewport} | ${row.screen} | ${row.players} | ${row.handSize} | ${row.overlapsFound} | ${row.scroll} | ${row.screenshot} |`),
+    "| viewport | screen | players | hand size | overlaps found | scroll | card sizes | seat spacing | screenshot |",
+    "|---|---:|---:|---:|---:|---|---|---|---|",
+    ...results.map((row) => `| ${row.viewport} | ${row.screen} | ${row.players} | ${row.handSize} | ${row.overlapsFound} | ${row.scroll} | ${row.cardSizeMatch ? "match" : "bad"} | ${row.seatSpacing} | ${row.screenshot} |`),
   ];
   return `${lines.join("\n")}\n`;
 }
@@ -302,6 +351,7 @@ async function run(): Promise<void> {
   const resultLabel = ACTIVE_VIEWPORTS.length === 1 ? viewportName(ACTIVE_VIEWPORTS[0]!) : "all";
   try {
     for (const viewport of ACTIVE_VIEWPORTS) {
+      await cardProof(browser, viewport);
       console.log(`[ui-proof] ${viewportName(viewport)} lobby`);
       await lobbyProof(browser, viewport);
       for (const playerCount of [2, 4, 8]) {

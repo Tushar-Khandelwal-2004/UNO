@@ -10,15 +10,15 @@ type HandLayout = ReturnType<typeof import("../hooks/useHandLayout").useHandLayo
 export function Hand({ cards, layout, drag, legalCardIds, isMyTurn }: { cards: Card[]; layout: HandLayout; drag: CardDragState; legalCardIds: Set<string>; isMyTurn: boolean }) {
   const rows = layout.rows === 2 ? [cards.slice(0, layout.capacity), cards.slice(layout.capacity)] : [cards];
   return (
-    <div ref={layout.ref} data-layout-role="hand-zone" onContextMenu={(event) => event.preventDefault()} className="hand-zone">
-      <span className="hand-count">{cards.length} cards</span>
-      <span data-card-probe className="card-probe" aria-hidden="true" />
-      <div className={`hand-rows ${layout.rows === 2 ? "hand-rows-two" : ""}`}>
+    <div ref={layout.ref} data-layout-role="hand-zone" onContextMenu={(event) => event.preventDefault()} className="relative flex h-full min-h-0 w-full min-w-0 items-end overflow-visible px-2 pt-5">
+      <span className="absolute left-2 top-0 text-[10px] font-extrabold uppercase tracking-[.14em] text-uno-muted">{cards.length} cards</span>
+      <span data-card-probe className="absolute h-[var(--card-height)] w-[var(--card-width)] opacity-0" style={{ "--card-width": `${layout.rowLayouts[0]?.cardWidth ?? 64}px`, "--card-height": `${(layout.rowLayouts[0]?.cardWidth ?? 64) * 1.47}px` } as CSSProperties} aria-hidden="true" />
+      <div className={`flex w-full min-w-0 flex-col justify-end ${layout.rows === 2 ? "gap-1" : ""}`}>
         {rows.map((row, rowIndex) => {
           const rowLayout = layout.rowLayouts[rowIndex] ?? layout.rowLayouts[0];
           if (!rowLayout) return null;
           return (
-            <div className="hand-row" key={rowIndex}>
+            <div className="flex min-w-0 justify-center" key={rowIndex}>
               {row.map((card, index) => {
                 const props = drag.getCardProps(card);
                 const style = {
@@ -30,7 +30,7 @@ export function Hand({ cards, layout, drag, legalCardIds, isMyTurn }: { cards: C
                   "--card-width": `${rowLayout.cardWidth}px`,
                   "--card-height": `${rowLayout.cardWidth * 1.47}px`,
                 } as CSSProperties;
-                return <UnoCard key={card.id} card={card} legal={legalCardIds.has(card.id)} isMyTurn={isMyTurn} selected={drag.selectedCardId === card.id} shaking={drag.shakeCardId === card.id} cardStyle={style} className="hand-card" {...props} />;
+                 return <UnoCard key={card.id} card={card} legal={legalCardIds.has(card.id)} isMyTurn={isMyTurn} selected={drag.selectedCardId === card.id} shaking={drag.shakeCardId === card.id} cardStyle={style} {...props} />;
               })}
             </div>
           );
