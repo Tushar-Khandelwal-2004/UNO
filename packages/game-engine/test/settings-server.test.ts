@@ -123,28 +123,8 @@ describe("room settings, kick, swap, and authoritative timers", () => {
     expect(roomOf(match).turnEndsAt).toBeUndefined();
   });
 
-  it("uses the configured UNO penalty size", async () => {
-    vi.useFakeTimers({ now: 0 });
-    const match = await createMatch(2);
-    await emitAck(match.sockets[0]!, "room:settings", { unoPenaltyCards: 2 });
-    await emitAck(match.sockets[0]!, "room:start");
-    const room = roomOf(match);
-    const player = room.game!.players[0]!;
-    player.hand = [
-      { id: "uno-play", color: "red", kind: "number", value: 7 },
-      { id: "uno-keep", color: "blue", kind: "number", value: 2 },
-    ];
-    room.game!.currentPlayerIndex = 0;
-    room.game!.discardPile = [{ id: "uno-top", color: "red", kind: "number", value: 5 }];
-    room.game!.currentColor = "red";
-    room.game!.drawPile = [];
-    await emitAck(match.sockets[0]!, "game:play", { cardId: "uno-play" });
-    const before = player.hand.length;
-    vi.advanceTimersByTime(3_000);
-    expect(player.hand).toHaveLength(before + 2);
-  });
-
   it("supports a seven swap and enforces swap authorization", async () => {
+    vi.useFakeTimers({ now: 0 });
     const match = await createMatch(3);
     await emitAck(match.sockets[0]!, "room:settings", { sevenZero: true, turnSeconds: 15 });
     await emitAck(match.sockets[0]!, "room:start");

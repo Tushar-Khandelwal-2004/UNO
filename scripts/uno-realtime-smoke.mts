@@ -1,5 +1,6 @@
 import { io as connect, type Socket } from "socket.io-client";
-import { canPlay, type Card } from "../packages/game-engine/src/index.ts";
+import assert from "node:assert/strict";
+import { type Card } from "../packages/game-engine/src/index.ts";
 import type { PublicRoom } from "../packages/protocol/src/index.ts";
 import { createRealtimeServer, type RealtimeServer } from "../apps/realtime/src/server.ts";
 
@@ -11,7 +12,6 @@ type AckResult = {
 };
 
 const TURN_SECONDS = 2;
-const UNO_GRACE_MS = 3_000;
 const clients: Socket[] = [];
 const observedHands = new Map<string, Card[]>();
 const notices: Array<Record<string, unknown>> = [];
@@ -72,39 +72,49 @@ async function applyAck(result: AckResult): Promise<PublicRoom> {
   return result.room;
 }
 
-async function drawAndMaybePass(playerId: string, first: Socket, second: Socket): Promise<void> {
-  const socket = socketFor(playerId, first, second);
-  const result = await emitAck(socket, "game:draw");
-  if (!result.ok) {
-    await sleep(5);
-    return;
-  }
-  const room = await applyAck(result);
-  if (room.game?.currentPlayerId === playerId && room.game.drewThisTurn) {
-    await applyAck(await emitAck(socket, "game:pass"));
-  }
-}
-
-async function findMissedUnoWindow(first: Socket, second: Socket): Promise<PublicRoom> {
-  for (let step = 0; step < 600; step += 1) {
-    const room = roomOrThrow();
-    const targetHand = observedHands.get("smoke-p1") ?? [];
-    if (targetHand.length === 1 && room.game?.unoWindow?.playerId === "smoke-p1") return room;
-
-    const currentPlayerId = room.game.currentPlayerId;
-    if (currentPlayerId === "smoke-p1" && targetHand.length > 1) {
-      const topCard = room.game.topCard as Card;
-      const playable = targetHand.find((card) => canPlay(card, topCard, room.game!.currentColor as Card["color"]));
-      if (playable) {
-        const chosenColor = playable.color === "wild" ? "blue" : undefined;
-        await applyAck(await emitAck(first, "game:play", { cardId: playable.id, chosenColor }));
-        continue;
+async function smokeUno() {
+  const runtime = createRealtimeServer({ setTimeout: (callback, delay) => setTimeout(callback, delay).unref() });
+  const port = await runtime.start(0, "127.0.0.1");
+  try {
+    const url = `http://127.0.0.1:${port}`;
+    const first = await connectClient(url, "smoke-p1");
+    const second = await connectClient(url, "smoke-p2");
+    const third = await connectClient(url, "smoke-p3");
+    for (const lateSelfCall of [false, true]) {
+      const created = await applyAck(await emitAck(first, "room:create", { displayName: "Alice" }));
+      for (const [socket, displayName] of [[second, "Bob"], [third, "Casey"]] as const) {
+        await applyAck(await emitAck(socket, "room:join", { roomCode: created.code, displayName }));
       }
-    }
+      await applyAck(await emitAck(first, "room:settings", { turnSeconds: 0 }));
+      await applyAck(await emitAck(first, "room:start"));
+      const game = runtime.rooms.get(created.code)!.game!;
+      game.players[0]!.hand = [
+        { id: "uno-smoke-play", color: "red", kind: "number", value: 7 },
+        { id: "uno-smoke-keep", color: "blue", kind: "number", value: 2 },
+      ];
+      game.currentColor = "red";
+      game.currentPlayerIndex = 0;
+      const opened = await applyAck(await emitAck(first, "game:play", { cardId: "uno-smoke-play" }));
+      assert.equal(opened.game?.unoMissed?.playerId, "smoke-p1");
+      assert.equal(opened.players[0]?.cardCount, 1);
+      console.log("[smoke] UNO opened", JSON.stringify({ player: "Alice", cards: opened.players[0]?.cardCount, unoMissed: opened.game?.unoMissed }));
 
-    await drawAndMaybePass(currentPlayerId, first, second);
+      const final = await applyAck(await emitAck(lateSelfCall ? first : second, "game:call-uno", { targetPlayerId: "smoke-p1" }));
+      assert.equal(final.game?.unoMissed, undefined);
+      assert.equal(final.players[0]?.cardCount, lateSelfCall ? 1 : 5);
+      assert.equal(final.players[0]?.unoCalled, lateSelfCall);
+      console.log("[smoke] UNO resolved", JSON.stringify({
+        action: lateSelfCall ? "Alice called late" : "Bob caught Alice",
+        cards: final.players[0]?.cardCount,
+        unoCalled: final.players[0]?.unoCalled,
+        unoMissed: final.game?.unoMissed ?? null,
+      }));
+      for (const socket of [third, second, first]) await emitAck(socket, "room:leave");
+    }
+  } finally {
+    for (const client of clients.splice(0)) client.disconnect();
+    await runtime.close();
   }
-  throw new Error("Could not reach the missed-UNO state in 600 socket actions");
 }
 
 async function run(): Promise<void> {
@@ -112,6 +122,7 @@ async function run(): Promise<void> {
     logger: false,
     turnSeconds: TURN_SECONDS,
     random: () => 0.999,
+    setTimeout: (callback, delay) => setTimeout(callback, delay).unref(),
   });
   try {
     const port = await runtime.start(0, "127.0.0.1");
@@ -154,21 +165,6 @@ async function run(): Promise<void> {
       timeoutNotice: notices.findLast((notice) => notice.type === "timeout"),
     }));
 
-    const unoWindowRoom = await findMissedUnoWindow(first, second);
-    const unoPlayerBefore = unoWindowRoom.players.find((player) => player.id === "smoke-p1")?.cardCount ?? 0;
-    const unoWindowEndsAt = unoWindowRoom.game?.unoWindow?.endsAt;
-    await sleep(UNO_GRACE_MS + 250);
-    const afterMissedUno = roomOrThrow();
-    const unoPlayerAfter = afterMissedUno.players.find((player) => player.id === "smoke-p1")?.cardCount ?? 0;
-    console.log("[smoke] missed-uno", JSON.stringify({
-      playerId: "smoke-p1",
-      unoWindowEndsAt,
-      cardsBeforePenalty: unoPlayerBefore,
-      cardsAfterPenalty: unoPlayerAfter,
-      unoWindowAfter: afterMissedUno.game?.unoWindow,
-      penaltyNotice: notices.findLast((notice) => notice.type === "uno_penalty"),
-    }));
-
     const observedBefore = new Set(Array.from(observedHands.values()).flat().map((card) => card.id));
     let explicitDraws = 0;
     while (explicitDraws < 1_000) {
@@ -199,7 +195,7 @@ async function run(): Promise<void> {
   }
 }
 
-run().catch((error) => {
+(process.argv.includes("--uno-only") ? smokeUno() : run().then(smokeUno)).catch((error) => {
   console.error("[smoke] failed", error instanceof Error ? error.stack ?? error.message : error);
   process.exitCode = 1;
 });

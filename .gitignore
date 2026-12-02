@@ -32,3 +32,5 @@ artifacts/uno-ui-proof/results.md
 artifacts/uno-ui-proof/current/results.md
 artifacts/uno-ui-proof/current/measurements.json
 artifacts/uno-ui-proof/current/**/*.jpg
+
+artifacts/uno-catch-proof/

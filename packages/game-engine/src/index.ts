@@ -367,7 +367,7 @@ export function playCard(
 
 export function publicGameState(
   state: GameState,
-  options: number | { turnEndsAt?: number; serverTime?: number; unoWindow?: { playerId: string; endsAt: number } } = {},
+  options: number | { turnEndsAt?: number; serverTime?: number; unoMissed?: { playerId: string; openedAt: number } } = {},
 ): Pick<GameState, "status" | "currentColor" | "version" | "winnerId"> & {
   currentPlayerId: string;
   topCard: Card;
@@ -378,7 +378,7 @@ export function publicGameState(
   pendingSwapPlayerId?: string;
   turnEndsAt?: number;
   serverTime?: number;
-  unoWindow?: { playerId: string; endsAt: number };
+  unoMissed?: { playerId: string; openedAt: number };
 } {
   const currentPlayer = getCurrentPlayer(state);
   const topCard = state.discardPile[state.discardPile.length - 1];
@@ -398,6 +398,6 @@ export function publicGameState(
     pendingSwapPlayerId: state.pendingSwapPlayerId,
     turnEndsAt: metadata.turnEndsAt,
     serverTime: metadata.serverTime ?? Date.now(),
-    unoWindow: metadata.unoWindow,
+    unoMissed: metadata.unoMissed,
   };
 }

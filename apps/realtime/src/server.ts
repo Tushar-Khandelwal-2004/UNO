@@ -34,7 +34,6 @@ const PORT = Number(process.env.PORT ?? 4000);
 const MAX_PLAYERS = 8;
 const ROOM_RETENTION_MS = 5 * 60 * 1000;
 const HOST_DISCONNECT_GRACE_MS = 5_000;
-const UNO_GRACE_MS = 3_000;
 const REACTION_DURATION_MS = 3_000;
 const REACTION_COOLDOWN_MS = 1_000;
 
@@ -46,7 +45,6 @@ export type RealtimeServerOptions = {
   settings?: Partial<GameSettings>;
   roomRetentionMs?: number;
   hostDisconnectGraceMs?: number;
-  unoGraceMs?: number;
   reactionDurationMs?: number;
   reactionCooldownMs?: number;
   webOrigin?: string;
@@ -79,7 +77,7 @@ export type Room = {
   turnEndsAt?: number;
   turnTimer?: TimeoutHandle;
   timerToken: number;
-  unoWindow?: { playerId: string; endsAt: number; timer: TimeoutHandle };
+  unoMissed?: { playerId: string; openedAt: number };
   cleanupTimer?: TimeoutHandle;
   hostTransferTimer?: TimeoutHandle;
   nextNoticeId: number;
@@ -114,7 +112,6 @@ export function createRealtimeServer(options: RealtimeServerOptions = {}): Realt
   const defaults: GameSettings = { ...DEFAULT_GAME_SETTINGS, ...options.settings, ...(options.turnSeconds === undefined ? {} : { turnSeconds: options.turnSeconds }) };
   const roomRetentionMs = options.roomRetentionMs ?? ROOM_RETENTION_MS;
   const hostDisconnectGraceMs = options.hostDisconnectGraceMs ?? HOST_DISCONNECT_GRACE_MS;
-  const unoGraceMs = options.unoGraceMs ?? UNO_GRACE_MS;
   const reactionDurationMs = options.reactionDurationMs ?? REACTION_DURATION_MS;
   const reactionCooldownMs = options.reactionCooldownMs ?? REACTION_COOLDOWN_MS;
   const random = options.random ?? Math.random;
@@ -164,7 +161,7 @@ export function createRealtimeServer(options: RealtimeServerOptions = {}): Realt
       game: room.game ? publicGameState(room.game, {
         turnEndsAt: room.turnEndsAt,
         serverTime: clock.now(),
-        unoWindow: room.unoWindow ? { playerId: room.unoWindow.playerId, endsAt: room.unoWindow.endsAt } : undefined,
+        unoMissed: room.unoMissed,
       }) : undefined,
     };
   }
@@ -203,11 +200,6 @@ export function createRealtimeServer(options: RealtimeServerOptions = {}): Realt
     if (getCurrentPlayer(room.game).id !== previousPlayerId) startTurnTimer(room);
   }
 
-  function clearUnoWindow(room: Room): void {
-    if (room.unoWindow) clock.clearTimeout(room.unoWindow.timer);
-    room.unoWindow = undefined;
-  }
-
   function clearReactionTimers(room: Room, clearMessages: boolean): void {
     for (const player of room.players) {
       if (player.reactionTimer) clock.clearTimeout(player.reactionTimer);
@@ -218,7 +210,7 @@ export function createRealtimeServer(options: RealtimeServerOptions = {}): Realt
 
   function clearGameTimers(room: Room): void {
     clearTurnTimer(room);
-    clearUnoWindow(room);
+    room.unoMissed = undefined;
     clearReactionTimers(room, true);
   }
 
@@ -270,26 +262,20 @@ export function createRealtimeServer(options: RealtimeServerOptions = {}): Realt
   function updateHandAfterDraw(room: Room, playerId: string): void {
     const player = roomPlayer(room, playerId);
     if (player) player.unoCalled = false;
+    if (room.unoMissed?.playerId === playerId) room.unoMissed = undefined;
   }
 
-  function openUnoWindow(room: Room, playerId: string): void {
-    clearUnoWindow(room);
-    const endsAt = clock.now() + unoGraceMs;
-    const timer = clock.setTimeout(() => expireUnoWindow(room, playerId, endsAt), unoGraceMs);
-    room.unoWindow = { playerId, endsAt, timer };
+  function handSizes(game: GameState): Map<string, number> {
+    return new Map(game.players.map((player) => [player.id, player.hand.length]));
   }
 
-  function expireUnoWindow(room: Room, playerId: string, endsAt: number): void {
-    if (room.unoWindow?.playerId !== playerId || room.unoWindow.endsAt !== endsAt) return;
-    room.unoWindow = undefined;
-    if (room.status !== "in_game" || !room.game || room.game.status !== "playing") return;
-    const player = roomPlayer(room, playerId);
-    const gamePlayer = room.game.players.find((candidate) => candidate.id === playerId);
-    if (!player || !gamePlayer || player.unoCalled) return;
-    drawCards(room.game, playerId, room.settings.unoPenaltyCards);
-    player.unoCalled = false;
-    emitNotice(room, { type: "uno_penalty", playerId, amount: room.settings.unoPenaltyCards, text: `${player.displayName} draws ${room.settings.unoPenaltyCards} for missing UNO` });
-    emitRoom(room);
+  function syncUnoAfterHandChanges(room: Room, before: Map<string, number>): void {
+    for (const player of room.game?.players ?? []) {
+      const previous = before.get(player.id);
+      if (previous === undefined) continue;
+      if (player.hand.length > previous) updateHandAfterDraw(room, player.id);
+      if (player.hand.length !== previous && room.unoMissed?.playerId === player.id) room.unoMissed = undefined;
+    }
   }
 
   function finishIfNeeded(room: Room): void {
@@ -311,7 +297,11 @@ export function createRealtimeServer(options: RealtimeServerOptions = {}): Realt
       if (room.game.pendingSwapPlayerId) {
         const targets = room.game.players.filter((candidate) => candidate.id !== room.game!.pendingSwapPlayerId);
         const target = targets[Math.floor(random() * targets.length)];
-        if (target) swapHands(room.game, room.game.pendingSwapPlayerId, target.id);
+        if (target) {
+          const before = handSizes(room.game);
+          swapHands(room.game, room.game.pendingSwapPlayerId, target.id);
+          syncUnoAfterHandChanges(room, before);
+        }
         emitNotice(room, { type: "timeout", playerId: current.id, text: `${player.displayName} timed out; a random hand swap was chosen` });
       } else if (room.game.drewThisTurn) {
         passTurn(room.game, current.id);
@@ -374,6 +364,7 @@ export function createRealtimeServer(options: RealtimeServerOptions = {}): Realt
     const previousDeadline = room.turnEndsAt;
     if (rememberKick) room.kickedGuestIds.add(playerId);
     if (room.game) removePlayer(room.game, playerId);
+    if (room.unoMissed?.playerId === playerId) room.unoMissed = undefined;
     room.players = room.players.filter((player) => player.id !== playerId);
     const socket = io.sockets.sockets.get(target.socketId);
     socket?.leave(room.code);
@@ -381,6 +372,7 @@ export function createRealtimeServer(options: RealtimeServerOptions = {}): Realt
     if (room.game?.status === "finished" || room.players.length < 2) {
       if (room.game) room.game.status = "finished";
       room.status = room.game ? "finished" : room.status;
+      if (room.players.length === 0) room.game = undefined;
       clearGameTimers(room);
       if (room.status === "finished") scheduleCleanup(room);
     } else if (room.game?.status === "playing") {
@@ -394,16 +386,29 @@ export function createRealtimeServer(options: RealtimeServerOptions = {}): Realt
     if (!room?.game || room.game.status !== "playing") return errorAck(ack, "ROOM_NOT_READY", "The match has not started.");
     const caller = ensureRoomPlayer(socket, room);
     const parsed = callUnoSchema.safeParse(payload);
-    if (!caller || !parsed.success) return errorAck(ack, "INVALID_INPUT", "Choose yourself to call UNO.");
-    if (parsed.data.targetPlayerId !== caller.id) return errorAck(ack, "INVALID_MOVE", "Manual UNO catches are no longer used; UNO penalties are automatic.");
-    const gamePlayer = room.game.players.find((candidate) => candidate.id === caller.id);
-    if (!gamePlayer) return errorAck(ack, "INVALID_INPUT", "You are not in this match.");
-    const validPreCall = gamePlayer.hand.length === 2 && getCurrentPlayer(room.game).id === caller.id;
-    if (!validPreCall && gamePlayer.hand.length !== 1) return errorAck(ack, "INVALID_MOVE", "Call UNO on your turn with two cards before playing, or when you have one card.");
-    caller.unoCalled = true;
-    if (room.unoWindow?.playerId === caller.id) clearUnoWindow(room);
-    room.game.version += 1;
-    emitNotice(room, { type: "uno_called", playerId: caller.id, text: `${caller.displayName} called UNO` });
+    if (!caller?.connected || caller.socketId !== socket.id || !parsed.success) return errorAck(ack, "INVALID_INPUT", "Choose a player in this room.");
+    const { targetPlayerId } = parsed.data;
+    if (targetPlayerId === caller.id) {
+      const gamePlayer = room.game.players.find((candidate) => candidate.id === caller.id);
+      const count = gamePlayer?.hand.length;
+      if (caller.unoCalled || (count !== 1 && (count !== 2 || getCurrentPlayer(room.game).id !== caller.id))) {
+        return errorAck(ack, "INVALID_MOVE", "Call UNO on your turn with two cards before playing, or when you have one card.");
+      }
+      caller.unoCalled = true;
+      if (room.unoMissed?.playerId === caller.id) room.unoMissed = undefined;
+      room.game.version += 1;
+      emitNotice(room, { type: "uno_called", playerId: caller.id, text: `${caller.displayName} called UNO` });
+    } else {
+      const offender = roomPlayer(room, targetPlayerId);
+      const gamePlayer = room.game.players.find((candidate) => candidate.id === targetPlayerId);
+      if (room.unoMissed?.playerId !== targetPlayerId || !offender || gamePlayer?.hand.length !== 1 || offender.unoCalled) {
+        return errorAck(ack, "INVALID_MOVE", "That player has no missed UNO to catch.");
+      }
+      const amount = room.settings.unoPenaltyCards;
+      drawCards(room.game, targetPlayerId, amount);
+      updateHandAfterDraw(room, targetPlayerId);
+      emitNotice(room, { type: "uno_penalty", playerId: targetPlayerId, amount, text: `${offender.displayName} draws ${amount} for missing UNO` });
+    }
     ack?.({ ok: true, room: publicRoom(room) });
     emitRoom(room);
   }
@@ -515,9 +520,11 @@ export function createRealtimeServer(options: RealtimeServerOptions = {}): Realt
       const chosenColor = "chosenColor" in payload && typeof payload.chosenColor === "string" ? payload.chosenColor : undefined;
       try {
         const previousPlayerId = getCurrentPlayer(room.game).id;
+        const before = handSizes(room.game);
         const result = playCard(room.game, player.id, cardId, chosenColor as "red" | "yellow" | "green" | "blue" | undefined);
+        room.unoMissed = undefined;
+        syncUnoAfterHandChanges(room, before);
         if (result.penaltyPlayerId && result.penaltyAmount) {
-          updateHandAfterDraw(room, result.penaltyPlayerId);
           const target = roomPlayer(room, result.penaltyPlayerId);
           emitNotice(room, { type: "draw_penalty", playerId: result.penaltyPlayerId, amount: result.penaltyAmount, text: `${target?.displayName ?? "Player"} draws ${result.penaltyAmount}` });
         }
@@ -526,7 +533,9 @@ export function createRealtimeServer(options: RealtimeServerOptions = {}): Realt
           emitNotice(room, { type: "skip", playerId: result.skippedPlayerId, text: `${target?.displayName ?? "Player"} is skipped` });
         }
         if (result.playedCard.kind === "reverse") emitNotice(room, { type: "reverse", playerId: player.id, text: `${player.displayName} reversed direction` });
-        if (room.game.status === "playing" && room.game.players.find((candidate) => candidate.id === player.id)?.hand.length === 1 && !player.unoCalled) openUnoWindow(room, player.id);
+        if (room.game.status === "playing" && room.game.players.find((candidate) => candidate.id === player.id)?.hand.length === 1 && !player.unoCalled) {
+          room.unoMissed = { playerId: player.id, openedAt: clock.now() };
+        }
         finishIfNeeded(room);
         if (room.status === "in_game" && !result.awaitingSwap) syncTurnTimer(room, previousPlayerId);
         ack({ ok: true, room: publicRoom(room) });
@@ -543,7 +552,9 @@ export function createRealtimeServer(options: RealtimeServerOptions = {}): Realt
       const parsed = targetPlayerSchema.safeParse(payload);
       if (!player || !parsed.success) return errorAck(ack, "INVALID_INPUT", "Choose a player to swap with.");
       try {
+        const before = handSizes(room.game);
         swapHands(room.game, player.id, parsed.data.targetPlayerId);
+        syncUnoAfterHandChanges(room, before);
         startTurnTimer(room);
         ack({ ok: true, room: publicRoom(room) });
         emitRoom(room);
@@ -585,7 +596,6 @@ export function createRealtimeServer(options: RealtimeServerOptions = {}): Realt
     });
 
     socket.on("game:call-uno", (payload: unknown, ack: Ack) => handleCallUno(socket, payload, ack));
-    socket.on("game:catch-uno", (_payload: unknown, ack: Ack) => errorAck(ack, "INVALID_MOVE", "UNO penalties are automatic; manual catches are no longer used."));
 
     socket.on("player:reaction", (payload: unknown, ack: Ack) => {
       const room = roomForSocket(socket);

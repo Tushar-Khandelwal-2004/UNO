@@ -14,6 +14,7 @@ type TestMatch = {
   runtime: RealtimeServer;
   first: Socket;
   second: Socket;
+  third?: Socket;
   roomCode: string;
 };
 
@@ -41,8 +42,8 @@ function roomOf(runtime: RealtimeServer, roomCode: string): Room {
   return room;
 }
 
-async function startMatch(): Promise<TestMatch> {
-  const runtime = createRealtimeServer({ logger: false });
+async function startMatch(options?: { unoPenaltyCards?: 2 | 4; sevenZero?: boolean; three?: boolean }): Promise<TestMatch> {
+  const runtime = createRealtimeServer({ logger: false, settings: options ? { turnSeconds: 0, unoPenaltyCards: options.unoPenaltyCards ?? 4, sevenZero: options.sevenZero ?? false } : undefined });
   runtimes.push(runtime);
   const port = await runtime.start(0, "127.0.0.1");
   const first = connect(`http://127.0.0.1:${port}`, {
@@ -61,9 +62,16 @@ async function startMatch(): Promise<TestMatch> {
   const roomCode = created.room.code;
   const joined = await emitAck(second, "room:join", { roomCode, displayName: "Bob" });
   if (!joined.ok) throw new Error(joined.message ?? "Could not join test room");
+  let third: Socket | undefined;
+  if (options?.three) {
+    third = connect(`http://127.0.0.1:${port}`, { auth: { guestId: "server-test-p3" }, transports: ["websocket"] });
+    clients.push(third);
+    await waitForConnect(third);
+    expect((await emitAck(third, "room:join", { roomCode, displayName: "Casey" })).ok).toBe(true);
+  }
   const started = await emitAck(first, "room:start");
   if (!started.ok) throw new Error(started.message ?? "Could not start test room");
-  return { runtime, first, second, roomCode };
+  return { runtime, first, second, third, roomCode };
 }
 
 function setCurrentPlayerHand(room: Room, playerId: string, hand: NonNullable<Room["game"]>["players"][number]["hand"]): void {
@@ -119,7 +127,7 @@ describe("realtime server authoritative rules", () => {
     expect(room.game!.players.find((player) => player.id === currentPlayer.id)!.hand).toHaveLength(before + 1);
   });
 
-  it("clears turn and UNO timers when the game ends", async () => {
+  it("wins on the last card without opening missed UNO", async () => {
     vi.useFakeTimers({ now: 0 });
     const match = await startMatch();
     const room = roomOf(match.runtime, match.roomCode);
@@ -132,50 +140,138 @@ describe("realtime server authoritative rules", () => {
     expect(room.game?.status).toBe("finished");
     expect(room.turnTimer).toBeUndefined();
     expect(room.turnEndsAt).toBeUndefined();
-    expect(room.unoWindow).toBeUndefined();
+    expect(room.unoMissed).toBeUndefined();
   });
 
-  it("deals the automatic four-card penalty after the UNO grace window", async () => {
-    vi.useFakeTimers({ now: 0 });
-    const match = await startMatch();
+  const alice = "server-test-p1";
+  const catchAlice = { targetPlayerId: alice };
+
+  async function openMissedUno(match: TestMatch) {
     const room = roomOf(match.runtime, match.roomCode);
-    setCurrentPlayerHand(room, "server-test-p1", [
+    setCurrentPlayerHand(room, alice, [
       { id: "leave-one", color: "red", kind: "number", value: 7 },
       { id: "remaining", color: "blue", kind: "number", value: 2 },
     ]);
-    const player = room.game!.players.find((candidate) => candidate.id === "server-test-p1")!;
-    const before = player.hand.length;
+    const played = await emitAck(match.first, "game:play", { cardId: "leave-one" });
+    expect(played.ok).toBe(true);
+    expect(played.room?.game?.unoMissed).toEqual({ playerId: alice, openedAt: Date.now() });
+    return room;
+  }
 
-    const result = await emitAck(match.first, "game:play", { cardId: "leave-one" });
-    expect(result.ok).toBe(true);
-    expect(room.unoWindow?.playerId).toBe("server-test-p1");
-
-    vi.advanceTimersByTime(3_000);
-
-    expect(player.hand).toHaveLength(before - 1 + 4);
-    expect(room.unoWindow).toBeUndefined();
-    expect(room.players.find((candidate) => candidate.id === "server-test-p1")?.unoCalled).toBe(false);
+  it("opens missed UNO without starting a timer or penalizing after 60 seconds", async () => {
+    vi.useFakeTimers({ now: 123 });
+    const match = await startMatch({});
+    const timerCount = vi.getTimerCount();
+    const room = await openMissedUno(match);
+    expect(vi.getTimerCount()).toBe(timerCount);
+    vi.advanceTimersByTime(60_000);
+    expect(room.unoMissed?.playerId).toBe(alice);
+    expect(room.game!.players[0]!.hand).toHaveLength(1);
   });
 
-  it("does not penalize a player who calls UNO during the grace window", async () => {
+  it.each([2, 4] as const)("applies a %i-card catch exactly once when two opponents catch together", async (unoPenaltyCards) => {
     vi.useFakeTimers({ now: 0 });
-    const match = await startMatch();
-    const room = roomOf(match.runtime, match.roomCode);
-    setCurrentPlayerHand(room, "server-test-p1", [
-      { id: "leave-one", color: "red", kind: "number", value: 7 },
-      { id: "remaining", color: "blue", kind: "number", value: 2 },
+    const match = await startMatch({ unoPenaltyCards, three: true });
+    const room = await openMissedUno(match);
+    const notice = new Promise((resolve) => match.first.once("game:notice", resolve));
+    const catches = await Promise.all([
+      emitAck(match.second, "game:call-uno", catchAlice),
+      emitAck(match.third!, "game:call-uno", catchAlice),
     ]);
-    const player = room.game!.players.find((candidate) => candidate.id === "server-test-p1")!;
+    expect(catches.filter((result) => result.ok)).toHaveLength(1);
+    expect(catches.find((result) => !result.ok)).toMatchObject({ code: "INVALID_MOVE" });
+    expect(room.unoMissed).toBeUndefined();
+    expect(room.game!.players[0]!.hand).toHaveLength(1 + unoPenaltyCards);
+    expect(room.players[0]!.unoCalled).toBe(false);
+    expect(await notice).toMatchObject({ type: "uno_penalty", playerId: alice, amount: unoPenaltyCards, text: `Alice draws ${unoPenaltyCards} for missing UNO` });
+  });
 
-    await emitAck(match.first, "game:play", { cardId: "leave-one" });
-    const call = await emitAck(match.first, "game:call-uno", { targetPlayerId: "server-test-p1" });
-    expect(call.ok).toBe(true);
+  it("rejects early and closed catches and treats the offender's own action as a late self-call", async () => {
+    vi.useFakeTimers({ now: 0 });
+    const match = await startMatch({});
+    expect(await emitAck(match.second, "game:call-uno", catchAlice)).toMatchObject({ code: "INVALID_MOVE" });
+    const room = await openMissedUno(match);
+    const notice = new Promise((resolve) => match.second.once("game:notice", resolve));
+    expect((await emitAck(match.first, "game:call-uno", catchAlice)).ok).toBe(true);
+    expect(room.game!.players[0]!.hand).toHaveLength(1);
+    expect(room.unoMissed).toBeUndefined();
+    expect(room.players[0]!.unoCalled).toBe(true);
+    expect(await notice).toMatchObject({ type: "uno_called", playerId: alice });
+    expect(await emitAck(match.second, "game:call-uno", catchAlice)).toMatchObject({ code: "INVALID_MOVE" });
+  });
 
-    vi.advanceTimersByTime(3_000);
+  it("keeps missed UNO open through another player's draw and pass, then closes on the next play", async () => {
+    vi.useFakeTimers({ now: 0 });
+    const match = await startMatch({});
+    const room = await openMissedUno(match);
+    room.game!.drawPile = [{ id: "drawn-red", color: "red", kind: "number", value: 4 }];
+    expect((await emitAck(match.second, "game:draw")).room?.game?.unoMissed?.playerId).toBe(alice);
+    expect((await emitAck(match.second, "game:pass")).room?.game?.unoMissed?.playerId).toBe(alice);
+    room.game!.players[0]!.hand[0] = { id: "last-red", color: "red", kind: "number", value: 2 };
+    expect((await emitAck(match.first, "game:play", { cardId: "last-red" })).room?.game).toMatchObject({ winnerId: alice });
+    expect(room.unoMissed).toBeUndefined();
+  });
 
-    expect(player.hand).toHaveLength(1);
-    expect(room.unoWindow).toBeUndefined();
-    expect(room.players.find((candidate) => candidate.id === "server-test-p1")?.unoCalled).toBe(true);
+  it("closes missed UNO on an ordinary next play without a penalty", async () => {
+    vi.useFakeTimers({ now: 0 });
+    const match = await startMatch({});
+    const room = await openMissedUno(match);
+    room.game!.players[1]!.hand = [
+      { id: "next-play", color: "red", kind: "number", value: 8 },
+      { id: "next-spare", color: "blue", kind: "number", value: 3 },
+      { id: "extra-spare", color: "blue", kind: "number", value: 4 },
+    ];
+    const played = await emitAck(match.second, "game:play", { cardId: "next-play" });
+    expect(played.ok).toBe(true);
+    expect(played.room?.game?.unoMissed).toBeUndefined();
+    expect(room.game!.players[0]!.hand).toHaveLength(1);
+  });
+
+  it("replaces a missed UNO on the next play that creates another one", async () => {
+    vi.useFakeTimers({ now: 0 });
+    const match = await startMatch({});
+    const room = await openMissedUno(match);
+    room.game!.players[1]!.hand = [
+      { id: "bob-play", color: "red", kind: "number", value: 8 },
+      { id: "bob-keep", color: "blue", kind: "number", value: 3 },
+    ];
+    const played = await emitAck(match.second, "game:play", { cardId: "bob-play" });
+    expect(played.room?.game?.unoMissed?.playerId).toBe("server-test-p2");
+    expect(room.game!.players[0]!.hand).toHaveLength(1);
+  });
+
+  it("closes missed UNO when the offender draws", async () => {
+    vi.useFakeTimers({ now: 0 });
+    const match = await startMatch({});
+    const room = await openMissedUno(match);
+    room.game!.currentPlayerIndex = 0;
+    expect((await emitAck(match.first, "game:draw")).ok).toBe(true);
+    expect(room.unoMissed).toBeUndefined();
+    expect(room.game!.players[0]!.hand).toHaveLength(2);
+  });
+
+  it("closes missed UNO when the offender swaps into a larger hand", async () => {
+    vi.useFakeTimers({ now: 0 });
+    const match = await startMatch({ sevenZero: true });
+    const room = await openMissedUno(match);
+    const swap = await emitAck(match.first, "game:swap", { targetPlayerId: "server-test-p2" });
+    expect(swap.ok).toBe(true);
+    expect(room.game!.players[0]!.hand.length).toBeGreaterThan(1);
+    expect(room.unoMissed).toBeUndefined();
+  });
+
+  it.each(["leave", "kick"])("closes missed UNO on offender %s", async (action) => {
+    vi.useFakeTimers({ now: 0 });
+    const match = await startMatch({ three: true });
+    const room = await openMissedUno(match);
+    if (action === "kick") {
+      expect((await emitAck(match.first, "room:transfer-host", { playerId: "server-test-p2" })).ok).toBe(true);
+      expect((await emitAck(match.second, "room:kick", catchAlice)).ok).toBe(true);
+    } else {
+      expect((await emitAck(match.first, "room:leave")).ok).toBe(true);
+    }
+    expect(room.status).toBe("in_game");
+    expect(room.unoMissed).toBeUndefined();
   });
 
   it("accepts a pre-call with two cards and rejects a call with five", async () => {

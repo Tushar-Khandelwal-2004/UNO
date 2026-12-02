@@ -80,7 +80,7 @@ export default function RoomPage() {
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [soundReady, setSoundReady] = useState(false);
   const [messageOpen, setMessageOpen] = useState(false);
-  const [notice, setNotice] = useState<GameNotice>();
+  const [unoBubbles, setUnoBubbles] = useState<Record<string, number | undefined>>({});
   const [penalties, setPenalties] = useState<Record<string, number>>({});
   const [lastHapticSecond, setLastHapticSecond] = useState<number>();
   const [clockOffset, setClockOffset] = useState(0);
@@ -120,11 +120,14 @@ export default function RoomPage() {
   useEffect(() => { flightWidth.current = cardWidth; }, [cardWidth]);
   const legalCardIds = useLegalCards(sortedHand, topCard, room?.game?.currentColor, canDraw, settings, room?.game?.pendingDraw);
   const turnSeconds = getTurnSeconds(room?.game?.turnEndsAt, room?.game?.serverTime, now, settings.turnSeconds, clockOffset);
-  const myUnoWindow = room?.game?.unoWindow?.playerId === guest ? room.game.unoWindow : undefined;
-  const unoWindowSeconds = myUnoWindow ? getTurnSeconds(myUnoWindow.endsAt, room?.game?.serverTime, now, 1, clockOffset) ?? 0 : 0;
-  const canCallUno = Boolean(room?.game && ((isMyTurn && sortedHand.length === 2) || sortedHand.length === 1) && !player?.unoCalled && !disconnected && !inputLocked);
+  const [unoPending, setUnoPending] = useState(false);
+  const missedPlayer = room?.players.find((candidate) => candidate.id === room.game?.unoMissed?.playerId);
+  const unoTarget = missedPlayer?.id ?? guest;
+  const unoMode = missedPlayer ? missedPlayer.id === guest ? "urgent" : "catch" : "normal";
+  const canCallUno = room?.status === "in_game" && !disconnected && !inputLocked && !unoPending && (
+    Boolean(missedPlayer) || Boolean(player && !player.unoCalled && (player.cardCount === 1 || (isMyTurn && player.cardCount === 2)))
+  );
   const noMoves = isMyTurn && sortedHand.length > 0 && legalCardIds.size === 0;
-  const unoLabel = player?.unoCalled ? "Called" : myUnoWindow ? (settings.turnSeconds ? `UNO! ${unoWindowSeconds}s` : "UNO!") : "Call UNO";
   const ownIndex = room?.players.findIndex((candidate) => candidate.id === guest) ?? -1;
   const orderedPlayers = room ? [...room.players.slice(Math.max(0, ownIndex)), ...room.players.slice(0, Math.max(0, ownIndex))] : [];
 
@@ -226,6 +229,11 @@ export default function RoomPage() {
     nextSocket.on("room:kicked", (payload: { roomCode?: string; reason?: string }) => { window.localStorage.setItem("uno-kicked-message", payload.reason ?? "You were kicked from the room."); router.replace("/"); });
     nextSocket.on("room:state", (nextRoom: PublicRoom) => {
       const previous = roomRef.current;
+      const missed = nextRoom.game?.unoMissed;
+      const previousMissed = previous?.game?.unoMissed;
+      if (missed && missed.playerId !== guest && (missed.playerId !== previousMissed?.playerId || missed.openedAt !== previousMissed.openedAt)) {
+        feedback.current.vibrate(45);
+      }
       roomRef.current = nextRoom;
       setRoom(nextRoom);
       const receivedAt = Date.now();
@@ -299,15 +307,18 @@ export default function RoomPage() {
       }), index * 120));
     });
     nextSocket.on("game:notice", (nextNotice: GameNotice) => {
-      setNotice(nextNotice);
       showToast(nextNotice.text);
-      window.setTimeout(() => setNotice((current) => current?.id === nextNotice.id ? undefined : current), 2200);
       if (nextNotice.type === "draw_penalty" || nextNotice.type === "uno_penalty") {
         setPenalties((current) => ({ ...current, [nextNotice.playerId]: nextNotice.amount ?? 0 }));
         window.setTimeout(() => setPenalties((current) => ({ ...current, [nextNotice.playerId]: 0 })), 2200);
         if (nextNotice.playerId === guest) { feedback.current.vibrate(120); feedback.current.tone("penalty"); }
       }
-      if (nextNotice.type === "uno_called") feedback.current.tone("uno");
+      if (nextNotice.type === "uno_called") {
+        const { playerId, id } = nextNotice;
+        setUnoBubbles((current) => ({ ...current, [playerId]: id }));
+        window.setTimeout(() => setUnoBubbles((current) => current[playerId] === id ? { ...current, [playerId]: undefined } : current), 2000);
+        feedback.current.tone("uno");
+      }
     });
     nextSocket.on("connect_error", () => setError("Realtime server is unavailable."));
     nextSocket.connect();
@@ -423,6 +434,30 @@ export default function RoomPage() {
     return () => { observer.disconnect(); window.removeEventListener("resize", check); };
   }, [room, presentedHand.length, flights]);
 
+  const leaveRoom = async () => {
+    try {
+      const activeSocket = socketRef.current;
+      if (activeSocket?.connected) await activeSocket.timeout(2_000).emitWithAck("room:leave");
+    } catch {
+      // Navigation still lets the player exit if the connection drops.
+    }
+    router.push("/");
+  };
+
+  const submitUno = async () => {
+    const activeSocket = socketRef.current;
+    if (!canCallUno || !activeSocket?.connected) return;
+    setUnoPending(true);
+    try {
+      const result = await activeSocket.timeout(5_000).emitWithAck("game:call-uno", { targetPlayerId: unoTarget });
+      if (!result.ok) showToast(result.message ?? "That UNO call could not be completed.");
+    } catch {
+      showToast("The server did not confirm the UNO call.");
+    } finally {
+      setUnoPending(false);
+    }
+  };
+
   const playCard = useCallback((card: Card) => {
     playedCardOrigin.current = { id: card.id, ...centerOf(`[data-card-id="${CSS.escape(card.id)}"]`) };
     if (card.color === "wild") { setPendingWild(card); return; }
@@ -450,20 +485,20 @@ export default function RoomPage() {
     const bubblePosition = viewport.short && y > .25
       ? Math.cos(angle) < 0 ? "bottom-right" : "bottom-left"
       : y >= -.45 ? "above" : "right";
-    return <OpponentSeat key={seatPlayer.id} player={{ ...seatPlayer, cardCount: inputLocked ? presentedCounts[seatPlayer.id] ?? 0 : Math.max(0, seatPlayer.cardCount - (pendingLandings[seatPlayer.id] ?? 0)) }} compact={compact} isTurn={room.game?.currentPlayerId === seatPlayer.id} unoWindowOpen={room.game?.unoWindow?.playerId === seatPlayer.id} unoBubble={Boolean(seatPlayer.unoCalled && notice?.type === "uno_called" && notice.playerId === seatPlayer.id)} penaltyAmount={penalties[seatPlayer.id]} seatStyle={seatStyle(index)} bubblePosition={bubblePosition} unoWindowSide={y < -.85} choosingSwap={room.game?.pendingSwapPlayerId === seatPlayer.id} canManage={Boolean(player?.isHost && seatPlayer.id !== guest && isGame)} onKick={seatKick} />;
+    return <OpponentSeat key={seatPlayer.id} player={{ ...seatPlayer, cardCount: inputLocked ? presentedCounts[seatPlayer.id] ?? 0 : Math.max(0, seatPlayer.cardCount - (pendingLandings[seatPlayer.id] ?? 0)) }} compact={compact} isTurn={room.game?.currentPlayerId === seatPlayer.id} unoMissed={missedPlayer?.id === seatPlayer.id} unoBubble={seatPlayer.unoCalled && unoBubbles[seatPlayer.id] !== undefined} penaltyAmount={penalties[seatPlayer.id]} seatStyle={seatStyle(index)} bubblePosition={bubblePosition} unoTagSide={y < -.85} choosingSwap={room.game?.pendingSwapPlayerId === seatPlayer.id} canManage={Boolean(player?.isHost && seatPlayer.id !== guest && isGame)} onKick={seatKick} />;
   };
 
   return <main data-screen={isGame ? "game" : "lobby"} data-players={room.players.length} data-hand-size={presentedHand.length} data-current-player={room.game?.currentPlayerId ?? ""} data-animation-phase={inputLocked ? "dealing" : "ready"} className="fixed inset-0 grid h-dvh min-h-0 grid-cols-[minmax(0,1fr)] grid-rows-[44px_minmax(0,1fr)] [@media(max-height:479px)]:grid-rows-[36px_minmax(0,1fr)] gap-2 overflow-hidden bg-uno-background p-2 text-uno-text">
-    <TopBar room={room} onLeave={() => router.push("/")} hapticsSupported={hapticsSupported} hapticsEnabled={hapticsEnabled} onToggleHaptics={() => { const next = !hapticsEnabled; setHapticsEnabled(next); window.localStorage.setItem("uno-haptics-enabled", String(next)); }} soundEnabled={soundEnabled} onToggleSound={() => { const next = !soundEnabled; setSoundEnabled(next); window.localStorage.setItem("uno-sound-enabled", String(next)); }} onCopyInvite={copyInvite} />
+    <TopBar room={room} onLeave={leaveRoom} hapticsSupported={hapticsSupported} hapticsEnabled={hapticsEnabled} onToggleHaptics={() => { const next = !hapticsEnabled; setHapticsEnabled(next); window.localStorage.setItem("uno-haptics-enabled", String(next)); }} soundEnabled={soundEnabled} onToggleSound={() => { const next = !soundEnabled; setSoundEnabled(next); window.localStorage.setItem("uno-sound-enabled", String(next)); }} onCopyInvite={copyInvite} />
     <ConnectionBanner disconnected={disconnected} recovered={recovered} />
     {room.status === "open" ? <section className="grid min-h-0 place-items-center overflow-hidden"><LobbyPanel room={room} isHost={player?.isHost ?? false} onStart={() => emitWithRoom("room:start")} onTransferHost={(playerId) => emitWithRoom("room:transfer-host", { playerId })} onKick={(playerId) => emitWithRoom("room:kick", { targetPlayerId: playerId })} onSettings={(patch) => emitWithRoom("room:settings", patch)} onCopy={copyInvite} /></section> : <section ref={tableRef} data-layout-role="game-content" style={{ "--card-width": `${cardWidth}px`, "--card-height": `${cardWidth * 1.47}px`, "--hand-height": `${cardWidth * 1.47 * handLayout.rows + (handLayout.rows - 1) * 4 + 12}px` } as CSSProperties} className="grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)_var(--hand-height)_44px] gap-1 overflow-hidden [@media(max-height:479px)_and_(orientation:landscape)]:grid-cols-[minmax(0,1fr)_106px] [@media(max-height:479px)_and_(orientation:landscape)]:grid-rows-[minmax(0,1fr)_var(--hand-height)]">
       <div data-layout-role="table" style={{ "--short-seat-rx": orderedPlayers.length >= 5 && orderedPlayers.length <= 7 ? "79cqh" : "96cqh" } as CSSProperties} className="relative min-h-0 [container-type:size] [--seat-inset:34px] [--seat-rx:min(39cqw,65cqh)] max-[520px]:[--seat-rx:min(41cqw,65cqh)] [@media(max-height:479px)_and_(orientation:landscape)]:[--seat-rx:min(43cqw,var(--short-seat-rx))] rounded-panel border border-white/10 bg-table-felt shadow-[inset_0_0_40px_rgb(0_0_0_/_25%)]">
         {orderedPlayers.slice(1).map((seatPlayer, index) => renderSeat(seatPlayer, index + 1))}
         <div className="absolute left-1/2 top-1/2 z-10 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-3"><div className="flex items-center gap-5 sm:gap-8"><DrawPile disabled={!canDraw} pulse={noMoves} pileRef={drawPileRef} onDraw={() => emitWithRoom(room.game?.drewThisTurn ? "game:pass" : "game:draw")} /><DiscardPile topCard={inputLocked || flyingDiscardId === topCard?.id ? undefined : topCard} currentColor={room.game?.currentColor} pendingDraw={room.game?.pendingDraw} targetRef={drag.dropTargetRef} pileRef={discardPileRef} active={drag.isDropActive || Boolean(drag.selectedCardId)} onClick={drag.dropSelectedCard} /></div><div ref={statusRef} data-layout-role="status-line" className={`flex items-center gap-2 whitespace-nowrap rounded-full bg-black/25 px-3 py-1.5 text-xs font-extrabold max-[520px]:gap-1 max-[520px]:px-2 max-[520px]:text-[10px] ${turnSeconds !== undefined && turnSeconds < 5 ? "text-red-300" : turnSeconds !== undefined && turnSeconds < 10 ? "text-uno-accent" : "text-white/85"}`}><strong className="max-w-48 truncate max-[520px]:max-w-[87px]">{isMyTurn ? "Your turn" : currentPlayer ? `${currentPlayer.displayName}’s turn` : "Waiting for a player"}</strong>{turnSeconds !== undefined ? <span data-testid="turn-countdown">{turnSeconds}s</span> : null}<span className="text-white/55">{room.game?.direction === 1 ? "↻" : "↺"}</span></div></div>
-        {player ? <div data-seat-id={guest} data-layout-role="my-seat" data-presented-count={inputLocked ? presentedCounts[guest] ?? 0 : presentedHand.length} className="absolute left-1/2 top-1/2 z-30 transition-transform duration-300 motion-reduce:transition-none" style={seatStyle(0)}><PlayerInfo name={playerName} cardCount={inputLocked ? presentedCounts[guest] ?? 0 : presentedHand.length} isMyTurn={room.game?.currentPlayerId === guest} reaction={player.reaction} unoBubble={Boolean(player.unoCalled && notice?.type === "uno_called" && notice.playerId === guest)} onChat={() => setMessageOpen((value) => !value)} />{messageOpen ? <QuickMessagePicker onChoose={(message: QuickMessage) => { emitWithRoom("player:reaction", { messageId: message }); setMessageOpen(false); }} /> : null}</div> : null}
+        {player ? <div data-seat-id={guest} data-layout-role="my-seat" data-presented-count={inputLocked ? presentedCounts[guest] ?? 0 : presentedHand.length} className="absolute left-1/2 top-1/2 z-30 transition-transform duration-300 motion-reduce:transition-none" style={seatStyle(0)}><PlayerInfo name={playerName} cardCount={inputLocked ? presentedCounts[guest] ?? 0 : presentedHand.length} isMyTurn={room.game?.currentPlayerId === guest} reaction={player.reaction} unoCalled={player.unoCalled} unoMissed={missedPlayer?.id === guest} penaltyAmount={penalties[guest]} unoBubble={player.unoCalled && unoBubbles[guest] !== undefined} onChat={() => setMessageOpen((value) => !value)} />{messageOpen ? <QuickMessagePicker onChoose={(message: QuickMessage) => { emitWithRoom("player:reaction", { messageId: message }); setMessageOpen(false); }} /> : null}</div> : null}
       </div>
       <section ref={handZoneRef} data-layout-role="hand-section" className="relative z-30 min-h-0 w-full"><Hand cards={sortedHand} layout={handLayout} drag={drag} legalCardIds={legalCardIds} isMyTurn={isMyTurn} /></section>
-      <section data-layout-role="action-section" className="relative z-30 flex items-center [@media(max-height:479px)_and_(orientation:landscape)]:col-start-2 [@media(max-height:479px)_and_(orientation:landscape)]:row-span-2 [@media(max-height:479px)_and_(orientation:landscape)]:row-start-1"><ActionBar isMyTurn={isMyTurn} hasNoMoves={noMoves} drewThisTurn={Boolean(room.game?.drewThisTurn && isMyTurn)} canCallUno={canCallUno} unoLabel={unoLabel} disabled={inputLocked || Boolean(pendingLandings[guest]) || Boolean(room.game?.pendingSwapPlayerId)} onDraw={() => emitWithRoom(room.game?.drewThisTurn && isMyTurn ? "game:pass" : "game:draw")} onCallUno={() => emitWithRoom("game:call-uno", { targetPlayerId: guest })} /></section>
+      <section data-layout-role="action-section" className="relative z-30 flex items-center [@media(max-height:479px)_and_(orientation:landscape)]:col-start-2 [@media(max-height:479px)_and_(orientation:landscape)]:row-span-2 [@media(max-height:479px)_and_(orientation:landscape)]:row-start-1"><ActionBar isMyTurn={isMyTurn} hasNoMoves={noMoves} drewThisTurn={Boolean(room.game?.drewThisTurn && isMyTurn)} canCallUno={canCallUno} unoMode={unoMode} offenderName={missedPlayer?.displayName} unoPending={unoPending} disabled={inputLocked || Boolean(pendingLandings[guest]) || Boolean(room.game?.pendingSwapPlayerId)} onDraw={() => emitWithRoom(room.game?.drewThisTurn && isMyTurn ? "game:pass" : "game:draw")} onCallUno={submitUno} /></section>
     </section>}
     <AnimationLayer flights={flights} onFlightDone={finishFlight} />
     <div className="sr-only" aria-live="polite">{isMyTurn ? "Your turn" : `Waiting for ${currentPlayer?.displayName ?? "the current player"}`}{error ? ` ${error}` : ""}</div>

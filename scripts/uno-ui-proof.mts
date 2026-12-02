@@ -9,7 +9,8 @@ import { createRealtimeServer } from "../apps/realtime/src/server.ts";
 
 const webUrl = process.env.WEB_URL ?? "http://localhost:3000";
 const realtimePort = Number(process.env.UI_PROOF_REALTIME_PORT ?? 4000);
-const output = path.resolve(process.env.UI_PROOF_OUTPUT ?? "artifacts/uno-ui-proof/current");
+const unoOnly = process.argv.includes("--uno-only");
+const output = path.resolve(process.env.UI_PROOF_OUTPUT ?? (unoOnly ? "artifacts/uno-catch-proof" : "artifacts/uno-ui-proof/current"));
 const viewports = [
   { width: 1920, height: 880 }, { width: 1366, height: 650 },
   { width: 1280, height: 720 }, { width: 1024, height: 768 },
@@ -18,8 +19,7 @@ const viewports = [
 ].filter(({ width, height }) => !process.env.UI_PROOF_VIEWPORT || process.env.UI_PROOF_VIEWPORT.split(",").includes(`${width}x${height}`));
 
 const runtime = createRealtimeServer({
-  unoGraceMs: 90_000,
-  reactionDurationMs: 90_000,
+  reactionDurationMs: unoOnly ? 500 : 90_000,
   reactionCooldownMs: 0,
   webOrigin: new URL(webUrl).origin,
   setTimeout: (callback, delay) => setTimeout(callback, delay).unref(),
@@ -49,7 +49,7 @@ async function join(id: string, name: string, code: string) {
   }
 }
 
-async function newRoom(browser: Browser, viewport: Viewport, fakeClock = false) {
+async function newRoom(browser: Browser, viewport: Viewport, fakeClock = false, hostName = names[0]!) {
   const context = await browser.newContext({ viewport });
   const page = await context.newPage();
   if (fakeClock) await page.clock.install();
@@ -59,7 +59,7 @@ async function newRoom(browser: Browser, viewport: Viewport, fakeClock = false) 
   await page.goto(webUrl);
   await page.addStyleTag({ content: "nextjs-portal { display: none !important; }" });
   await page.getByRole("button", { name: /Create room/ }).first().click();
-  await page.getByLabel("Your name").fill(names[0]!);
+  await page.getByLabel("Your name").fill(hostName);
   await page.getByRole("button", { name: "Create room", exact: true }).click();
   await expect(page.locator('[data-screen="lobby"]')).toBeVisible();
   return { page, context, code: new URL(page.url()).pathname.split("/").at(-1)! };
@@ -95,7 +95,7 @@ async function capture(page: Page, viewport: Viewport, filename: string, screen:
       ["chat", one('[data-testid="chat-button"]')],
       ["lobby-footer", one('[data-layout-role="lobby-footer"]')],
       ...collect('[data-layout-role="reaction-bubble"]').map((bubble, i) => [`bubble-${i}`, bubble] as const),
-      ...collect('[data-layout-role="uno-window"]').map((badge, i) => [`uno-window-${i}`, badge] as const),
+      ...collect('[data-layout-role="uno-missed"]').map((badge, i) => [`uno-missed-${i}`, badge] as const),
       ...seats.map((seat, i) => [`seat-${i}`, seat] as const),
       ...collect('[data-player-row]').map((row, i) => [`player-${i}`, row] as const),
       ...collect('[aria-label="Room rules"] label').map((row, i) => [`rule-${i}`, row] as const),
@@ -288,7 +288,7 @@ async function game(browser: Browser, playerCount: number) {
     }
     const room = runtime.rooms.get(code)!;
     const state = room.game!;
-    // Arrange specific hands using real cards, then use a real play to open the UNO window.
+    // Arrange specific hands using real cards, then use a real play to open the missed UNO state.
     const deck = createDeck(3000);
     const fixtureHand = Array.from({ length: 25 }, (_, index) => deck[(index * 31 + 4) % deck.length]!);
     state.players[0]!.hand = fixtureHand.slice(0, 7);
@@ -300,7 +300,7 @@ async function game(browser: Browser, playerCount: number) {
     state.drewThisTurn = false;
     await send(peers[0]!, "game:play", { cardId: play.id });
     await send(peers[0]!, "player:reaction", { messageId: "Dang!" });
-    await expect(page.getByText("UNO?", { exact: true })).toBeVisible();
+    await expect(page.getByText("UNO missed", { exact: true })).toBeVisible();
     await expect(page.getByText("Dang!", { exact: true })).toBeVisible();
     for (const handSize of [7, 15, 25]) {
       if (handSize !== 7) {
@@ -308,7 +308,7 @@ async function game(browser: Browser, playerCount: number) {
         await send(peers[0]!, "player:reaction", { messageId: "Dang!" });
       }
       for (const size of viewports) {
-        await expect(page.getByText("UNO?", { exact: true })).toBeVisible();
+        await expect(page.getByText("UNO missed", { exact: true })).toBeVisible();
         await expect(page.getByText("Dang!", { exact: true })).toBeVisible();
         await capture(page, size, `game-${playerCount}p-hand-${handSize}.png`, "game", playerCount, handSize);
       }
@@ -328,12 +328,117 @@ async function game(browser: Browser, playerCount: number) {
   }
 }
 
+async function catchProof(browser: Browser, viewport: Viewport) {
+  const hostName = "Alexandria Longname";
+  const { page: host, context, code } = await newRoom(browser, viewport, false, hostName);
+  const contexts = [context];
+  const directory = path.join(output, viewportName(viewport));
+  await mkdir(directory, { recursive: true });
+
+  try {
+    const peers: Page[] = [];
+    for (const index of [1, 2]) {
+      const peerContext = await browser.newContext({ viewport, reducedMotion: "reduce" });
+      contexts.push(peerContext);
+      await peerContext.addInitScript(({ id, roomCode, name }) => {
+        localStorage.setItem("uno-guest-id", id);
+        localStorage.setItem(`uno-name:${roomCode}`, name);
+      }, { id: ids[index]!, roomCode: code, name: names[index]! });
+      const page = await peerContext.newPage();
+      await page.goto(`${webUrl}/room/${code}`);
+      await page.addStyleTag({ content: "nextjs-portal { display: none !important; }" });
+      peers.push(page);
+    }
+
+    await host.emulateMedia({ reducedMotion: "reduce" });
+    await expect(host.locator("main")).toHaveAttribute("data-players", "3");
+    await host.getByRole("button", { name: "Rules", exact: true }).click();
+    await host.getByLabel("Turn timer").selectOption("0");
+    await expect.poll(() => runtime.rooms.get(code)?.settings.turnSeconds).toBe(0);
+    await host.getByRole("button", { name: "Players", exact: true }).click();
+    await host.getByRole("button", { name: /Start game/ }).click();
+    for (const page of [host, ...peers]) {
+      await expect(page.locator("main")).toHaveAttribute("data-screen", "game");
+      await expect(page.locator("main")).toHaveAttribute("data-hand-size", "7");
+    }
+
+    const game = runtime.rooms.get(code)!.game!;
+    game.players[0]!.hand = [
+      { id: "catch-proof-play", color: "red", kind: "number", value: 7 },
+      { id: "catch-proof-keep", color: "blue", kind: "number", value: 2 },
+    ];
+    game.currentColor = "red";
+    game.discardPile = [{ id: "catch-proof-top", color: "red", kind: "number", value: 5 }];
+    await peers[0]!.getByTestId("chat-button").click();
+    await peers[0]!.getByRole("button", { name: "Nice!", exact: true }).click();
+    const hostButton = host.getByTestId("call-uno");
+    await expect(hostButton).toBeEnabled();
+    await expect(hostButton).toHaveText("Call UNO");
+    await expect(host.getByText("Nice!", { exact: true })).toHaveCount(0);
+    const normal = await hostButton.boundingBox();
+    assert(normal);
+    assert(normal.height >= 44);
+    await host.screenshot({ path: path.join(directory, "normal.png") });
+
+    const [catcher, other] = peers as [Page, Page];
+    const catchButton = catcher.getByTestId("call-uno");
+    const beforeCatch = await catchButton.boundingBox();
+    assert(beforeCatch);
+    const card = host.locator('[data-layout-role="hand-zone"] [data-card-id="catch-proof-play"]');
+    await expect(card).toHaveAttribute("data-card-legal", "true");
+    await card.press("Enter");
+    await card.press("Enter");
+    await expect(hostButton).toHaveText("Call UNO now");
+    await expect(host.getByTestId("my-seat").getByText("UNO missed", { exact: true })).toBeVisible();
+    await expect(catchButton).toBeEnabled();
+    await expect(catchButton).toHaveAccessibleName(`${hostName} did not call UNO`);
+    await expect(other.getByTestId("call-uno")).toBeEnabled();
+    await expect(catcher.getByText("UNO missed", { exact: true })).toBeVisible();
+    await host.screenshot({ path: path.join(directory, "offender.png") });
+    await catcher.screenshot({ path: path.join(directory, "catcher.png") });
+
+    const urgent = await hostButton.boundingBox();
+    const catchBox = await catchButton.boundingBox();
+    assert.deepEqual(urgent, normal);
+    assert.deepEqual(catchBox, beforeCatch);
+    assert.deepEqual([catchBox?.width, catchBox?.height], [normal.width, normal.height]);
+    for (const page of [host, ...peers]) {
+      const layout = await page.getByTestId("call-uno").evaluate((button) => ({
+        labelFits: button.scrollWidth <= button.clientWidth,
+        noVerticalScroll: document.documentElement.scrollHeight === innerHeight && document.body.scrollHeight <= innerHeight,
+      }));
+      assert.deepEqual(layout, { labelFits: true, noVerticalScroll: true });
+    }
+    if (viewport.width === 360) {
+      assert(await catcher.getByTestId("uno-offender-name").evaluate((name) => (
+        name.scrollWidth > name.clientWidth && getComputedStyle(name).textOverflow === "ellipsis"
+      )), "Long names must visibly truncate at 360px");
+    }
+    await catchButton.click();
+    await expect(host.locator("main")).toHaveAttribute("data-hand-size", "5");
+    await expect(host.getByText("+4", { exact: true })).toBeVisible();
+    await expect(host.getByText("UNO missed", { exact: true })).toHaveCount(0);
+    await expect(catchButton).toHaveText("Call UNO");
+    const result = { viewport: viewportName(viewport), width: normal.width, height: normal.height, unchangedPosition: true, labelFits: true, noVerticalScroll: true, caughtCards: 5 };
+    measurements.push(result);
+    console.log("[uno catch proof]", JSON.stringify(result));
+  } finally {
+    await Promise.all(contexts.map((entry) => entry.close()));
+  }
+}
+
 async function run() {
   assert(viewports.length, "Unknown proof viewport");
   await mkdir(output, { recursive: true });
   await runtime.start(realtimePort, "0.0.0.0");
   const browser = await chromium.launch({ headless: true, executablePath: process.env.UI_PROOF_CHROMIUM });
   try {
+    if (unoOnly) {
+      for (const viewport of viewports.filter(({ width }) => width === 1280 || width === 360)) await catchProof(browser, viewport);
+      await writeFile(path.join(output, "measurements.json"), `${JSON.stringify(measurements, null, 2)}
+`);
+      return;
+    }
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
     await page.goto(`${webUrl}/proof/cards`);
     await page.addStyleTag({ content: "nextjs-portal { display: none !important; }" });

@@ -8,6 +8,7 @@ import {
   isPlayable,
   passTurn,
   playCard,
+  publicGameState,
   removePlayer,
   swapHands,
   type Card,
@@ -52,6 +53,15 @@ describe("UNO game engine", () => {
     expect(state.players.map((player) => player.hand)).toHaveLength(2);
     expect(state.players.every((player) => player.hand.length === 7)).toBe(true);
     expect(state.discardPile).toHaveLength(1);
+  });
+
+  it("publishes missed UNO independently of the turn deadline", () => {
+    const state = testState([{ id: "last", color: "red", kind: "number", value: 7 }]);
+    const unoMissed = { playerId: "p1", openedAt: 1234 };
+    const publicState = publicGameState(state, { serverTime: 61_234, unoMissed });
+    expect(publicState.unoMissed).toEqual(unoMissed);
+    expect(publicState.turnEndsAt).toBeUndefined();
+    expect(publicGameState(state).unoMissed).toBeUndefined();
   });
 
   it("rejects an illegal card", () => {

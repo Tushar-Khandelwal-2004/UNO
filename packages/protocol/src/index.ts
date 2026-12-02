@@ -102,7 +102,7 @@ export interface PublicRoom {
     drewThisTurn?: boolean;
     turnEndsAt?: number;
     serverTime?: number;
-      unoWindow?: { playerId: string; endsAt: number };
+      unoMissed?: { playerId: string; openedAt: number };
       pendingDraw?: number;
       pendingSwapPlayerId?: string;
   };
