@@ -33,10 +33,10 @@ function canFitOneRow(count: number, width: number, desired: number, minimum: nu
   return width / (1 + (count - 1) * 0.4) >= minimum;
 }
 
-export function useHandLayout(count: number, desiredCardWidth: number, phone: boolean, short: boolean) {
+export function useHandLayout(count: number, desiredCardWidth: number, short: boolean, active: boolean) {
   const ref = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(320);
-  const minimum = phone || short ? 44 : 44;
+  const minimum = short ? 36 : 44;
 
   useLayoutEffect(() => {
     const node = ref.current;
@@ -46,17 +46,18 @@ export function useHandLayout(count: number, desiredCardWidth: number, phone: bo
     observer.observe(node);
     measure();
     return () => observer.disconnect();
-  }, [phone, short]);
+  }, [active]);
 
   return useMemo(() => {
     const rows = count > 0 && !canFitOneRow(count, width, desiredCardWidth, minimum) ? 2 : 1;
     const capacity = rows === 2 ? Math.ceil(count / 2) : count;
     const rowCounts = rows === 2 ? [capacity, Math.max(0, count - capacity)] : [count];
+    const cardWidth = Math.min(...rowCounts.map((rowCount) => layoutRow(rowCount, width, desiredCardWidth, minimum).cardWidth));
     return {
       ref,
       rows,
       capacity,
-      rowLayouts: rowCounts.map((rowCount) => layoutRow(rowCount, width, desiredCardWidth, minimum)),
+      rowLayouts: rowCounts.map((rowCount) => layoutRow(rowCount, width, cardWidth, minimum)),
     };
   }, [count, desiredCardWidth, minimum, width]);
 }

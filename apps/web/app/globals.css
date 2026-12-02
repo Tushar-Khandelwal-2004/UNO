@@ -29,6 +29,11 @@
   --shadow-panel: 0 24px 80px rgb(0 0 0 / 30%);
   --card-width: clamp(44px, min(10.5dvh, 17vw), 96px);
   --card-height: calc(var(--card-width) * 1.47);
+  --background-image-table-felt:
+    radial-gradient(circle at 50% 45%, rgb(255 255 255 / 4%), transparent 42%),
+    repeating-linear-gradient(115deg, rgb(255 255 255 / 2%) 0 1px, transparent 1px 5px),
+    radial-gradient(circle at 50% 50%, #35454b, #27343a 64%, #1c292e);
+  --background-image-card-stripes: repeating-linear-gradient(135deg, rgb(255 255 255 / 10%) 0 3px, transparent 3px 7px);
 }
 
 @keyframes legal-pulse {
@@ -48,12 +53,11 @@
 }
 
 @keyframes bubble-pop {
-  0% { opacity: 0; transform: translate(-50%, 8px) scale(.8); }
-  12%, 76% { opacity: 1; transform: translate(-50%, 0) scale(1); }
-  100% { opacity: 0; transform: translate(-50%, -4px) scale(.96); }
+  from { opacity: 0; transform: translateY(4px) scale(.9); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
 @keyframes bubble-pulse {
-  0%, 100% { transform: translateX(-50%) scale(1); }
-  50% { transform: translateX(-50%) scale(1.05); }
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.05); }
 }

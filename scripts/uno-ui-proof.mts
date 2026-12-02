@@ -1,374 +1,356 @@
+import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { chromium, type Browser, type BrowserContext, type Page } from "@playwright/test";
+import { chromium, expect, type Browser, type Page } from "@playwright/test";
+import { io, type Socket } from "socket.io-client";
+import { createDeck, type Card } from "@uno/game-engine";
+import type { PublicRoom } from "@uno/protocol";
+import { createRealtimeServer } from "../apps/realtime/src/server.ts";
 
-type Viewport = { width: number; height: number };
-type PlayerPage = { id: string; name: string; context: BrowserContext; page: Page };
-type ProofRow = {
-  viewport: string;
-  screen: "lobby" | "game";
-  players: number;
-  handSize: number | "—";
-  overlapsFound: number;
-  scroll: "none" | "present";
-  screenshot: string;
-  cardSizeMatch: boolean;
-  seatSpacing: "ok" | "n/a";
-};
-
-const WEB_URL = process.env.WEB_URL ?? "http://localhost:3000";
-const OUTPUT_ROOT = path.resolve("artifacts", "uno-ui-proof");
-const VIEWPORTS: Viewport[] = [
-  { width: 1920, height: 880 },
-  { width: 1366, height: 650 },
-  { width: 1280, height: 720 },
-  { width: 1024, height: 768 },
-  { width: 768, height: 1024 },
-  { width: 640, height: 360 },
+const webUrl = process.env.WEB_URL ?? "http://localhost:3000";
+const realtimePort = Number(process.env.UI_PROOF_REALTIME_PORT ?? 4000);
+const output = path.resolve(process.env.UI_PROOF_OUTPUT ?? "artifacts/uno-ui-proof/current");
+const viewports = [
+  { width: 1920, height: 880 }, { width: 1366, height: 650 },
+  { width: 1280, height: 720 }, { width: 1024, height: 768 },
+  { width: 768, height: 1024 }, { width: 640, height: 360 },
   { width: 360, height: 640 },
-];
-const ACTIVE_VIEWPORTS = process.env.UI_PROOF_VIEWPORT
-  ? VIEWPORTS.filter((viewport) => viewportName(viewport) === process.env.UI_PROOF_VIEWPORT)
-  : VIEWPORTS;
-const results: ProofRow[] = [];
+].filter(({ width, height }) => !process.env.UI_PROOF_VIEWPORT || process.env.UI_PROOF_VIEWPORT.split(",").includes(`${width}x${height}`));
 
-function sleep(milliseconds: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, milliseconds));
+const runtime = createRealtimeServer({
+  unoGraceMs: 90_000,
+  reactionDurationMs: 90_000,
+  reactionCooldownMs: 0,
+  webOrigin: new URL(webUrl).origin,
+  setTimeout: (callback, delay) => setTimeout(callback, delay).unref(),
+});
+type Viewport = (typeof viewports)[number];
+const rows: string[] = [];
+const measurements: unknown[] = [];
+const ids = Array.from({ length: 8 }, (_, index) => `proof-player-${index + 1}`);
+const names = ["Alex", "Blair", "Casey", "Devon", "Ellis", "Frankie", "Gale", "Harper"];
+
+async function send(socket: Socket, event: string, data?: object): Promise<PublicRoom> {
+  const response = data === undefined
+    ? await socket.timeout(5000).emitWithAck(event)
+    : await socket.timeout(5000).emitWithAck(event, data);
+  assert(response.ok, `${event}: ${response.message}`);
+  return response.room;
 }
 
-function viewportName(viewport: Viewport): string {
-  return `${viewport.width}x${viewport.height}`;
-}
-
-function pageName(viewport: Viewport, fileName: string): string {
-  return path.join(OUTPUT_ROOT, viewportName(viewport), fileName);
-}
-
-async function createPlayer(browser: Browser, viewport: Viewport, id: string, name: string): Promise<PlayerPage> {
-  const context = await browser.newContext({ viewport, deviceScaleFactor: 1 });
-  await context.addInitScript(({ guestId }) => {
-    window.localStorage.setItem("uno-guest-id", guestId);
-  }, { guestId: id });
-  const page = await context.newPage();
-  page.setDefaultTimeout(15_000);
-  return { id, name, context, page };
-}
-
-async function closePlayers(players: PlayerPage[]): Promise<void> {
-  await Promise.all(players.map(async (player) => {
-    await player.context.close();
-  }));
-}
-
-async function createRoom(player: PlayerPage): Promise<string> {
-  await player.page.goto(WEB_URL);
-  await player.page.getByRole("button", { name: /Create room/ }).first().click();
-  await player.page.getByLabel("Your name").fill(player.name);
-  await player.page.getByRole("button", { name: "Create room", exact: true }).click();
-  await player.page.waitForURL(/\/room\/[A-Z0-9]{6}/);
-  await player.page.locator('[data-screen="lobby"]').waitFor();
-  return new URL(player.page.url()).pathname.split("/").pop() ?? "";
-}
-
-async function joinRoom(player: PlayerPage, roomCode: string): Promise<void> {
-  await player.page.goto(WEB_URL);
-  await player.page.getByRole("button", { name: /Join room/ }).first().click();
-  await player.page.getByLabel("Your name").fill(player.name);
-  await player.page.getByLabel("Room code").fill(roomCode);
-  await player.page.getByRole("button", { name: "Join room", exact: true }).click();
-  await player.page.waitForURL(/\/room\/[A-Z0-9]{6}/);
-  await player.page.locator('[data-screen="lobby"]').waitFor();
-}
-
-async function waitForPlayers(players: PlayerPage[], count: number): Promise<void> {
-  await Promise.all(players.map((player) => player.page.waitForFunction((expected) => Number(document.querySelector("main")?.getAttribute("data-players")) === expected, count)));
-}
-
-async function startGame(players: PlayerPage[]): Promise<void> {
-  await players[0]!.page.getByRole("button", { name: "Start game", exact: false }).click();
-  await Promise.all(players.map((player) => player.page.locator('[data-screen="game"]').waitFor()));
-  await players[0]!.page.waitForFunction(() => document.querySelector("main")?.getAttribute("data-animation-phase") === "dealing");
-}
-
-async function currentPlayerId(players: PlayerPage[]): Promise<string> {
-  for (const player of players) {
-    const value = await player.page.locator("main").getAttribute("data-current-player");
-    if (value) return value;
-  }
-  throw new Error("The game has no current player in the public DOM state.");
-}
-
-async function handSize(player: PlayerPage): Promise<number> {
-  return Number(await player.page.locator("main").getAttribute("data-hand-size"));
-}
-
-async function drawOrPassCurrent(players: PlayerPage[]): Promise<void> {
-  const id = await currentPlayerId(players);
-  const current = players.find((player) => player.id === id) ?? players[0];
-  if (!current) throw new Error(`No page is connected for current player ${id}`);
-  let active = current;
-  let button = active.page.getByTestId("draw-action");
-  if (!(await button.isEnabled().catch(() => false))) {
-    const enabled = await Promise.all(players.map(async (candidate) => ({ candidate, enabled: await candidate.page.getByTestId("draw-action").isEnabled().catch(() => false) })));
-    active = enabled.find((entry) => entry.enabled)?.candidate ?? current;
-    button = active.page.getByTestId("draw-action");
-  }
-  await button.waitFor({ state: "visible" });
-  if (!(await button.isEnabled())) {
-    console.error("[ui-proof] action-debug", { id, current: await active.page.locator("main").getAttribute("data-current-player"), phase: await active.page.locator("main").getAttribute("data-animation-phase"), screen: await active.page.locator("main").getAttribute("data-screen"), hand: await handSize(active) });
-    await active.page.waitForFunction(() => (document.querySelector('[data-testid="draw-action"]') as HTMLButtonElement | null)?.disabled === false, undefined, { timeout: 5_000 });
-  }
-  await button.click();
-  await active.page.waitForTimeout(90);
-  if ((await button.textContent())?.trim() === "Pass" && await button.isEnabled()) {
-    await button.click();
-  }
-  await active.page.waitForTimeout(120);
-}
-
-async function advanceTo(players: PlayerPage[], targetId: string): Promise<void> {
-  for (let attempt = 0; attempt < 240; attempt += 1) {
-    if (await currentPlayerId(players) === targetId) return;
-    await drawOrPassCurrent(players);
-  }
-  throw new Error(`Could not reach turn for ${targetId}`);
-}
-
-async function growHand(players: PlayerPage[], targetId: string, targetSize: number): Promise<void> {
-  const target = players.find((player) => player.id === targetId);
-  if (!target) throw new Error(`Missing target page ${targetId}`);
-  for (let attempt = 0; attempt < 300; attempt += 1) {
-    if (await handSize(target) >= targetSize) return;
-    await advanceTo(players, targetId);
-    await drawOrPassCurrent(players);
-  }
-  throw new Error(`Could not grow ${targetId} to ${targetSize} cards`);
-}
-
-async function legalCardTarget(page: Page): Promise<{ id: string; x: number; y: number }> {
-  const target = await page.evaluate(() => {
-    const cards = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-layout-role="hand-zone"] button[data-card-legal="true"]'));
-    if (!cards.length) return undefined;
-    const ordered = [...cards.filter((card) => !(card.getAttribute("aria-label") ?? "").startsWith("Wild")), ...cards.filter((card) => (card.getAttribute("aria-label") ?? "").startsWith("Wild"))];
-    const card = ordered[0]!;
-    const rect = card.getBoundingClientRect();
-    return { id: card.dataset.cardId ?? "", x: rect.width / 2, y: rect.height / 2 };
-  });
-  if (!target?.id) throw new Error("The current player has no visible legal card to play.");
-  return target;
-}
-
-async function playOneLegalCard(player: PlayerPage): Promise<void> {
-  const target = await legalCardTarget(player.page);
-  const id = target.id;
-  const card = player.page.locator(`[data-layout-role="hand-zone"] button[data-card-id="${id}"]`);
-  const before = await handSize(player);
-  await card.focus();
-  await card.press("Enter");
-  await player.page.waitForTimeout(45);
-  const selected = player.page.locator(`[data-layout-role="hand-zone"] button[data-card-id="${id}"]`);
-  if ((await selected.getAttribute("aria-pressed")) !== "true") await selected.press("Enter");
-  await selected.press("Enter");
-  const picker = player.page.locator('[role="dialog"]');
-  if (await picker.isVisible().catch(() => false)) {
-    await picker.locator("button").filter({ hasText: /^red$/i }).evaluate((element) => (element as HTMLButtonElement).click());
-    await picker.waitFor({ state: "hidden" });
-  }
+async function join(id: string, name: string, code: string) {
+  const socket = io(`http://localhost:${realtimePort}`, { auth: { guestId: id }, transports: ["websocket"], reconnection: false });
   try {
-    await player.page.waitForFunction((expected) => Number(document.querySelector("main")?.getAttribute("data-hand-size")) < expected, before, { timeout: 2_000 });
+    await send(socket, "room:join", { roomCode: code, displayName: name });
+    return socket;
   } catch (error) {
-    await player.page.screenshot({ path: path.join(OUTPUT_ROOT, "debug-play.png"), fullPage: false });
-    console.error("[ui-proof] play-debug", {
-      before,
-      after: await handSize(player),
-      current: await player.page.locator("main").getAttribute("data-current-player"),
-      targetId: id,
-      pressed: await player.page.locator(`[data-layout-role="hand-zone"] button[data-card-id="${id}"]`).getAttribute("aria-pressed").catch(() => null),
-      errorText: await player.page.locator("body").innerText().then((text) => text.slice(-500)),
-    });
+    socket.close();
     throw error;
   }
-  await player.page.waitForTimeout(120);
 }
 
-async function reduceHand(players: PlayerPage[], targetId: string, targetSize: number): Promise<void> {
-  const target = players.find((player) => player.id === targetId);
-  if (!target) throw new Error(`Missing target page ${targetId}`);
-  for (let attempt = 0; attempt < 100; attempt += 1) {
-    const size = await handSize(target);
-    if (size <= targetSize) return;
-    await advanceTo(players, targetId);
-    if (await target.page.locator('[data-layout-role="hand-zone"] button[data-card-legal="true"]').count() === 0) {
-      await drawOrPassCurrent(players);
-      continue;
-    }
-    try {
-      await playOneLegalCard(target);
-    } catch (error) {
-      if (error instanceof Error && error.message.includes("no visible legal card")) {
-        await drawOrPassCurrent(players);
-        continue;
-      }
-      throw error;
-    }
-  }
-  throw new Error(`Could not reduce ${targetId} to ${targetSize} cards`);
-}
-
-async function capture(viewport: Viewport, player: PlayerPage, fileName: string, screen: ProofRow["screen"], players: number, hand: number | "—"): Promise<void> {
-  const screenshot = pageName(viewport, fileName);
-  await mkdir(path.dirname(screenshot), { recursive: true });
-  await player.page.waitForTimeout(150);
-  await player.page.screenshot({ path: screenshot, fullPage: false });
-  await player.page.waitForFunction(() => Boolean(document.documentElement.dataset.layoutIssues));
-  const raw = await player.page.locator("html").getAttribute("data-layout-issues");
-  const report = raw ? JSON.parse(raw) as { overlaps: string[]; outside: string[]; scroll: boolean } : { overlaps: [], outside: [], scroll: true };
-  if (report.overlaps.length || report.outside.length || report.scroll) {
-    console.error("[ui-proof] layout-debug", await player.page.evaluate(() => {
-      const names = [".game-table-shell", ".game-table", ".table-center-zone", ".play-piles", "[data-layout-role='draw-pile']", "[data-layout-role='discard-pile']", "[data-layout-role='status-line']", "[data-layout-role='opponent-seat']"];
-      return Object.fromEntries(names.map((selector) => {
-        const element = document.querySelector<HTMLElement>(selector);
-        if (!element) return [selector, null];
-        const rect = element.getBoundingClientRect();
-        const styles = getComputedStyle(element);
-        return [selector, { rect: { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom, width: rect.width, height: rect.height }, display: styles.display, gridArea: styles.gridArea, gridTemplateColumns: styles.gridTemplateColumns, gridTemplateAreas: styles.gridTemplateAreas }];
-      }));
-    }));
-    throw new Error(`${fileName} failed layout check: ${JSON.stringify(report)}`);
-  }
-  const metrics = await player.page.evaluate(() => {
-    const sizes = JSON.parse(document.documentElement.dataset.cardSizes ?? "null") as { hand?: { width: number; height: number }; draw?: { width: number; height: number }; discard?: { width: number; height: number } } | null;
-    const cards = sizes?.hand && sizes.draw && sizes.discard ? [sizes.hand, sizes.draw, sizes.discard] : [];
-    const sizeMatch = cards.length === 3 && cards.every((size) => Math.abs(size.width - cards[0]!.width) <= 1 && Math.abs(size.height - cards[0]!.height) <= 1);
-    const seats = Array.from(document.querySelectorAll<HTMLElement>("[data-seat-id]"));
-    const centers = seats.map((seat) => { const rect = seat.getBoundingClientRect(); return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2, width: rect.width, height: rect.height }; });
-    const distances = centers.map((center, index) => { const next = centers[(index + 1) % Math.max(1, centers.length)] ?? center; return Math.hypot(next.x - center.x, next.y - center.y); });
-    const seatSpacing = centers.length > 1 ? Math.max(...distances) / Math.min(...distances) < 1.8 && centers.every((center, index) => { const next = centers[(index + 1) % centers.length]!; return !(Math.abs(center.x - next.x) < (center.width + next.width) / 2 && Math.abs(center.y - next.y) < (center.height + next.height) / 2); }) : true;
-    return { sizeMatch, seatSpacing, sizes, distances };
-  });
-  console.log("[ui-proof] card-size", viewportName(viewport), JSON.stringify(metrics.sizes));
-  if (screen === "game") console.log("[ui-proof] seat-spacing", viewportName(viewport), JSON.stringify({ ok: metrics.seatSpacing, distances: metrics.distances.map((distance) => Number(distance.toFixed(1))) }));
-  if (screen === "game" && !metrics.sizeMatch) throw new Error(`${fileName} card sizes differ by more than 1px`);
-  results.push({ viewport: viewportName(viewport), screen, players, handSize: hand, overlapsFound: report.overlaps.length, scroll: report.scroll ? "present" : "none", screenshot: path.relative(process.cwd(), screenshot).replaceAll("\\", "/"), cardSizeMatch: screen === "game" ? metrics.sizeMatch : true, seatSpacing: screen === "game" ? (metrics.seatSpacing ? "ok" : "n/a") : "n/a" });
-}
-
-async function animationProof(viewport: Viewport, player: PlayerPage): Promise<void> {
-  const frames = [0, 300, 700, 1200, 1800];
-  let elapsed = 0;
-  const output: Array<Record<string, unknown>> = [];
-  for (const frame of frames) {
-    await player.page.waitForTimeout(frame - elapsed);
-    elapsed = frame;
-    const file = pageName(viewport, `animation-${frame}ms.png`);
-    await mkdir(path.dirname(file), { recursive: true });
-    await player.page.screenshot({ path: file, fullPage: false });
-    output.push(await player.page.evaluate(() => ({
-      frame: performance.now(),
-      phase: document.querySelector("main")?.getAttribute("data-animation-phase"),
-      handCount: Number(document.querySelector("main")?.getAttribute("data-hand-size")),
-      seatCounts: Array.from(document.querySelectorAll<HTMLElement>("[data-seat-id]")).map((seat) => Number(seat.dataset.presentedCount ?? 0)),
-      flights: Array.from(document.querySelectorAll<HTMLElement>("[data-animation-flight]")).map((flight) => { const rect = flight.getBoundingClientRect(); return { x: Math.round(rect.left), y: Math.round(rect.top), opacity: getComputedStyle(flight).opacity }; }),
-    })));
-  }
-  console.log("[ui-proof] animation-frames", viewportName(viewport), JSON.stringify(output));
-}
-
-async function cardProof(browser: Browser, viewport: Viewport): Promise<void> {
-  const context = await browser.newContext({ viewport, deviceScaleFactor: 1 });
+async function newRoom(browser: Browser, viewport: Viewport, fakeClock = false) {
+  const context = await browser.newContext({ viewport });
   const page = await context.newPage();
-  await page.goto(`${WEB_URL}/proof/cards`);
-  await page.locator("[data-card-proof]").waitFor();
-  const file = pageName(viewport, "cards-all-types-64-80-96.png");
-  await mkdir(path.dirname(file), { recursive: true });
-  await page.screenshot({ path: file, fullPage: true });
-  await context.close();
+  if (fakeClock) await page.clock.install();
+  await page.addInitScript("globalThis.__name = (fn) => fn;");
+  page.on("pageerror", (error) => console.error("[browser]", error));
+  await page.addInitScript((id) => localStorage.setItem("uno-guest-id", id), ids[0]);
+  await page.goto(webUrl);
+  await page.addStyleTag({ content: "nextjs-portal { display: none !important; }" });
+  await page.getByRole("button", { name: /Create room/ }).first().click();
+  await page.getByLabel("Your name").fill(names[0]!);
+  await page.getByRole("button", { name: "Create room", exact: true }).click();
+  await expect(page.locator('[data-screen="lobby"]')).toBeVisible();
+  return { page, context, code: new URL(page.url()).pathname.split("/").at(-1)! };
 }
 
-async function createPlayers(browser: Browser, viewport: Viewport, count: number, prefix: string): Promise<PlayerPage[]> {
-  const players: PlayerPage[] = [];
-  for (let index = 0; index < count; index += 1) {
-    players.push(await createPlayer(browser, viewport, `${prefix}-${index + 1}`, `${prefix.slice(0, 1).toUpperCase()}${index + 1}`));
+const viewportName = ({ width, height }: Viewport) => `${width}x${height}`;
+
+async function capture(page: Page, viewport: Viewport, filename: string, screen: string, playerCount: number, cards?: number) {
+  await page.setViewportSize(viewport);
+  await expect(page.locator("main")).toHaveAttribute("data-players", String(playerCount));
+  if (cards !== undefined) await expect(page.locator("main")).toHaveAttribute("data-hand-size", String(cards));
+  await page.waitForTimeout(350);
+  const metrics = await page.evaluate(() => {
+    const rect = (element: Element) => {
+      const { left, top, right, bottom, width, height } = element.getBoundingClientRect();
+      return { left, top, right, bottom, width, height, x: (left + right) / 2, y: (top + bottom) / 2 };
+    };
+    const collect = (selector: string) => [...document.querySelectorAll(selector)].filter((node) => node.getClientRects().length).map(rect);
+    const one = (selector: string) => collect(selector)[0];
+    const table = one('[data-layout-role="table"]');
+    const seats = collect("[data-seat-id]").sort((a, b) => Math.atan2(a.y - table!.y, a.x - table!.x) - Math.atan2(b.y - table!.y, b.x - table!.x));
+    function collision(a: ReturnType<typeof rect>, b: ReturnType<typeof rect>) {
+      return Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
+    }
+    const boxes = [
+      ["top", one('[data-layout-role="top-bar"]')],
+      ["hand", one('[data-layout-role="hand-section"]')],
+      ["actions", one('[data-layout-role="action-section"]')],
+      ["draw", one("[data-card-top]")],
+      ["discard", one('[data-layout-role="discard-pile"]')],
+      ["chip", one('[data-layout-role="color-chip"]')],
+      ["status", one('[data-layout-role="status-line"]')],
+      ["chat", one('[data-testid="chat-button"]')],
+      ["lobby-footer", one('[data-layout-role="lobby-footer"]')],
+      ...collect('[data-layout-role="reaction-bubble"]').map((bubble, i) => [`bubble-${i}`, bubble] as const),
+      ...collect('[data-layout-role="uno-window"]').map((badge, i) => [`uno-window-${i}`, badge] as const),
+      ...seats.map((seat, i) => [`seat-${i}`, seat] as const),
+      ...collect('[data-player-row]').map((row, i) => [`player-${i}`, row] as const),
+      ...collect('[aria-label="Room rules"] label').map((row, i) => [`rule-${i}`, row] as const),
+    ].filter((entry): entry is [string, ReturnType<typeof rect>] => Boolean(entry[1]));
+    const overlaps = boxes.flatMap(([name, box], i) => boxes.slice(i + 1).filter(([, other]) => collision(box, other)).map(([other]) => `${name}/${other}`));
+    const outside = boxes.filter(([, box]) => box.left < -1 || box.top < -1 || box.right > innerWidth + 1 || box.bottom > innerHeight + 1).map(([name]) => name);
+    const scroll = [document.scrollingElement, ...document.querySelectorAll("main, main *")].some((node) => {
+      if (!node) return false;
+      const style = getComputedStyle(node);
+      const scrolls = (overflow: string) => node === document.scrollingElement || /auto|scroll/.test(overflow);
+      return (scrolls(style.overflowY) && node.scrollHeight > node.clientHeight + 1) || (scrolls(style.overflowX) && node.scrollWidth > node.clientWidth + 1);
+    });
+    const hand = collect('[data-layout-role="hand-zone"] [data-card-surface]');
+    const draw = one("[data-card-top]");
+    const discard = one('[data-layout-role="discard-pile"] [data-card-surface]');
+    const sizes = [draw, discard, ...hand].filter(Boolean).map((box) => [Number(box!.width.toFixed(3)), Number(box!.height.toFixed(3))]);
+    const center = one('[data-testid="my-seat"]');
+    const distances = seats.map(({ x, y }, index) => Math.hypot(x - seats[(index + 1) % seats.length]!.x, y - seats[(index + 1) % seats.length]!.y));
+    const shell = document.querySelector("main")!;
+    return { overlaps, outside, scroll, sizes, seats, distances, hand: hand.length, center, table, shell: [getComputedStyle(shell).position, shell.clientHeight, innerHeight] };
+  }).catch((error) => { throw new Error(`${filename}: ${error}`); });
+  const directory = path.join(output, viewportName(viewport));
+  await mkdir(directory, { recursive: true });
+  await page.screenshot({ path: path.join(directory, filename), timeout: 8000 });
+  assert.deepEqual(metrics.shell, ["fixed", viewport.height, viewport.height]);
+  assert.equal(metrics.scroll, false, `${filename}: scrolling`);
+  assert.deepEqual(metrics.outside, [], `${filename}: out of bounds`);
+  assert.deepEqual(metrics.overlaps, [], `${filename} at ${viewportName(viewport)}: overlaps`);
+  if (cards !== undefined) {
+    assert.equal(metrics.hand, cards);
+    assert.equal(metrics.sizes.length, cards + 2);
+    const [width, height] = metrics.sizes[0]!;
+    assert(metrics.sizes.every(([w, h]) => Math.abs(width! - w!) <= 1 && Math.abs(height! - h!) <= 1), `Unequal cards: ${JSON.stringify(metrics.sizes)}`);
+    assert.equal(metrics.seats.length, playerCount);
+    assert(metrics.center && metrics.table && Math.abs(metrics.center.x - metrics.table.x) <= 1 && metrics.center.y > metrics.table.y);
+    const ratio = Math.max(...metrics.distances) / Math.min(...metrics.distances);
+    assert(ratio <= 2.15, `Uneven seat spacing: ${ratio}`);
+    measurements.push({ viewport: viewportName(viewport), filename, cards, sizes: metrics.sizes, seats: metrics.seats.map(({ x, y }) => [x, y]), neighbourDistances: metrics.distances, ratio });
+    console.log("[size]", viewportName(viewport), filename, `draw/discard/${cards} hand cards = ${width}×${height}px`);
+    console.log("[seats]", viewportName(viewport), filename, JSON.stringify({ centers: metrics.seats.map(({ x, y }) => [Math.round(x), Math.round(y)]), neighbourDistances: metrics.distances.map(Math.round), ratio: ratio.toFixed(2) }));
   }
-  return players;
+  rows.push(`| ${viewportName(viewport)} | ${screen} | ${playerCount} | ${cards ?? "—"} | 0 | none | ${viewportName(viewport)}/${filename} |`);
 }
 
-async function lobbyProof(browser: Browser, viewport: Viewport): Promise<void> {
-  const players = await createPlayers(browser, viewport, 8, `lobby-${viewport.width}-${viewport.height}`);
+async function animation(page: Page, viewport: Viewport, count: number) {
+  const directory = path.join(output, viewportName(viewport));
+  await mkdir(directory, { recursive: true });
+  const cdp = await page.context().newCDPSession(page);
+  const composites: { timestamp: number; data: string }[] = [];
+  cdp.on("Page.screencastFrame", ({ data, metadata, sessionId }) => {
+    if (metadata.timestamp !== undefined) composites.push({ timestamp: metadata.timestamp * 1000, data });
+    void cdp.send("Page.screencastFrameAck", { sessionId }).catch(() => undefined);
+  });
+  await cdp.send("Page.startScreencast", { format: "jpeg", quality: 90, everyNthFrame: 1 });
+  const frames: { ms: number; elapsed: number; timestamp: number; counts: number[]; hand: number; flights: { id: string; x: number; y: number }[]; screenshotOffset?: number }[] = [];
+  await page.exposeBinding("recordDeal", (_, frame: (typeof frames)[number]) => {
+    frames.push(frame);
+  });
+  await page.evaluate(() => {
+    const capture = (ms: number, elapsed: number) => {
+      const main = document.querySelector("main")!;
+      const counts = [...main.querySelectorAll<HTMLElement>("[data-seat-id]")].map((node) => Number(node.dataset.presentedCount));
+      const flights = [...main.querySelectorAll<HTMLElement>("[data-animation-flight]")].map((node) => {
+        const { left, top } = node.getBoundingClientRect();
+        return { id: node.dataset.animationFlight, x: Math.round(left), y: Math.round(top) };
+      });
+      void (window as Window & { recordDeal: (sample: object) => Promise<void> }).recordDeal({ ms, elapsed: Math.round(elapsed), timestamp: performance.timeOrigin + performance.now(), hand: Number(main.dataset.handSize), counts, flights });
+    };
+    const observer = new MutationObserver(() => {
+      if (document.querySelector("main")?.dataset.animationPhase !== "dealing") return;
+      observer.disconnect();
+      const start = performance.now();
+      const times = [300, 700, 1200, 1800];
+      capture(0, 0);
+      const step = () => {
+        const elapsed = performance.now() - start;
+        while (times.length && elapsed >= times[0]!) capture(times.shift()!, elapsed);
+        if (times.length) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    });
+    observer.observe(document.body, { subtree: true, attributes: true, childList: true });
+  });
+  await page.getByRole("button", { name: /Start game/ }).click();
+  await expect.poll(() => frames.length, { timeout: 15_000 }).toBe(5);
+  await expect(page.locator("main")).toHaveAttribute("data-animation-phase", "ready");
+  await cdp.send("Page.stopScreencast");
+  const signatures = new Set<string>();
+  for (const frame of frames) {
+    const image = composites.filter(({ timestamp }) => timestamp >= frames[0]!.timestamp)
+      .reduce<(typeof composites)[number] | undefined>((best, candidate) => !best || Math.abs(candidate.timestamp - frame.timestamp) < Math.abs(best.timestamp - frame.timestamp) ? candidate : best, undefined);
+    assert(image, `No composited image for ${frame.ms}ms`);
+    frame.screenshotOffset = Math.round(image.timestamp - frame.timestamp);
+    assert(Math.abs(frame.screenshotOffset) <= 160, `Composited image missed ${frame.ms}ms by ${frame.screenshotOffset}ms`);
+    assert(!signatures.has(image.data), `Duplicate screenshot at ${frame.ms}ms`);
+    signatures.add(image.data);
+    await writeFile(path.join(directory, `deal-${count}p-${frame.ms}ms.jpg`), Buffer.from(image.data, "base64"));
+  }
+  console.log("[deal]", count, JSON.stringify(frames));
+  assert.equal(frames[0]!.hand, 0);
+  assert.deepEqual(frames[0]!.counts, Array(count).fill(0));
+  assert.equal(frames[4]!.hand, 7);
+  assert.deepEqual(frames[4]!.counts, Array(count).fill(7));
+  const positions = frames.slice(1, 4).map(({ flights }) => flights.map(({ x, y }) => `${x},${y}`).join(";"));
+  assert(positions.every(Boolean) && new Set(positions).size > 1, JSON.stringify(frames));
+  measurements.push({ playerCount: count, viewport: viewportName(viewport), frames });
+}
+
+async function timerProof(browser: Browser) {
+  const { page, context, code } = await newRoom(browser, viewports[0]!, true);
+  const peer = await join(ids[1]!, names[1]!, code);
   try {
-    const roomCode = await createRoom(players[0]!);
-    await capture(viewport, players[0]!, "lobby-1p.png", "lobby", 1, "—");
-    for (const player of players.slice(1)) await joinRoom(player, roomCode);
-    await waitForPlayers(players, 8);
-    await players[0]!.page.locator('[data-player-row]:not([data-player-row="' + players[0]!.id + '"])').first().click();
-    await capture(viewport, players[0]!, "lobby-8p.png", "lobby", 8, "—");
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await expect(page.locator("main")).toHaveAttribute("data-players", "2");
+    await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now()) + 300));
+    await page.getByRole("button", { name: /Start game/ }).evaluate((button) => (button as HTMLButtonElement).click());
+    const timer = page.getByTestId("turn-countdown");
+    await expect(timer).toHaveText("30s");
+    let previous = 30;
+    for (const seconds of [20, 10, 9, 4, 0]) {
+      await page.clock.runFor((previous - seconds) * 1000);
+      const label = await timer.innerText();
+      assert.equal(label, `${seconds}s`);
+      if (seconds === 9 || seconds === 4) {
+        const status = page.locator('[data-layout-role="status-line"]');
+        await expect(status).toHaveClass(seconds === 9 ? /text-uno-accent/ : /text-red-300/);
+      }
+      previous = seconds;
+    }
+    const state = runtime.rooms.get(code)!.game!;
+    state.currentPlayerIndex = 1;
+    state.drewThisTurn = true;
+    await send(peer, "game:pass");
+    await page.clock.runFor(250);
+    await expect(timer).toHaveText("30s");
+    const fakeClock = ["30s", "20s", "10s", "9s yellow", "4s red", "0s", "30s after turn change"];
+    console.log("[timer] Fake browser clock:", fakeClock.join(" → "));
+    measurements.push({ fakeClock });
   } finally {
-    await closePlayers(players);
+    peer.close();
+    await context.close();
   }
 }
 
-async function gameProof(browser: Browser, viewport: Viewport, playerCount: number): Promise<void> {
-  const prefix = `game-${viewport.width}-${viewport.height}-${playerCount}`;
-  const players = await createPlayers(browser, viewport, playerCount, prefix);
+async function lobby(browser: Browser) {
+  const { page, context, code } = await newRoom(browser, viewports[0]!);
+  const peers: Socket[] = [];
   try {
-    const roomCode = await createRoom(players[0]!);
-    for (const player of players.slice(1)) await joinRoom(player, roomCode);
-    await waitForPlayers(players, playerCount);
-    await startGame(players);
-    const target = players[0]!;
-    await animationProof(viewport, target);
-    await Promise.all(players.map((player) => player.page.waitForFunction(() => document.querySelector("main")?.getAttribute("data-animation-phase") === "ready")));
-    await growHand(players, target.id, 7);
-    await capture(viewport, target, `game-${playerCount}p-hand-7.png`, "game", playerCount, 7);
+    for (const viewport of viewports) {
+      await page.getByRole("button", { name: "Players", exact: true }).click();
+      await capture(page, viewport, "lobby-1p.png", "lobby", 1);
+      await page.getByRole("button", { name: "Rules", exact: true }).click();
+      await capture(page, viewport, "lobby-1p-rules.png", "lobby rules", 1);
+    }
+    for (let index = 1; index < 8; index++) peers.push(await join(ids[index]!, names[index]!, code));
+    await page.getByRole("button", { name: "Rules", exact: true }).click();
+    await page.getByLabel("Starting hand size").selectOption("9");
+    await expect.poll(() => runtime.rooms.get(code)?.settings.startingHand).toBe(9);
+    for (const viewport of viewports) {
+      await capture(page, viewport, "lobby-8p-rules.png", "lobby rules", 8);
+      await page.getByRole("button", { name: "Players", exact: true }).click();
+      await page.locator(`[data-player-row="${ids[1]}"]`).click();
+      await expect(page.getByRole("button", { name: "Make host", exact: true })).toBeVisible();
+      await capture(page, viewport, "lobby-8p-menu.png", "lobby menu", 8);
+      await page.getByRole("button", { name: "Rules", exact: true }).click();
+    }
+  } finally {
+    peers.forEach((socket) => socket.close());
+    await context.close();
+  }
+}
 
+async function game(browser: Browser, playerCount: number) {
+  const viewport = viewports[0]!;
+  const { page, context, code } = await newRoom(browser, viewport);
+  const peers: Socket[] = [];
+  try {
+    for (let index = 1; index < playerCount; index++) peers.push(await join(ids[index]!, names[index]!, code));
+    await expect(page.locator("main")).toHaveAttribute("data-players", String(playerCount));
+    await page.getByRole("button", { name: "Rules", exact: true }).click();
+    await page.getByLabel("Turn timer").selectOption("60");
+    await expect.poll(() => runtime.rooms.get(code)?.settings.turnSeconds).toBe(60);
+    await page.getByRole("button", { name: "Players", exact: true }).click();
     if (playerCount === 2) {
-      const messagePlayer = players[1]!;
-      await messagePlayer.page.getByTestId("chat-button").click();
-      await messagePlayer.page.getByRole("button", { name: "Dang!", exact: true }).click();
-      await capture(viewport, target, "game-2p-bubbles-uno.png", "game", playerCount, await handSize(target));
+      await animation(page, viewport, playerCount);
+    } else {
+      await page.getByRole("button", { name: /Start game/ }).click();
+      await expect(page.locator("main")).toHaveAttribute("data-hand-size", "7");
+      await expect(page.locator("main")).toHaveAttribute("data-animation-phase", "ready");
     }
-
-    for (const targetSize of [15, 25]) {
-      await growHand(players, target.id, targetSize);
-      await capture(viewport, target, `game-${playerCount}p-hand-${targetSize}.png`, "game", playerCount, targetSize);
-    }
-  } finally {
-    await closePlayers(players);
-  }
-}
-
-function resultsMarkdown(): string {
-  const lines = [
-    "| viewport | screen | players | hand size | overlaps found | scroll | card sizes | seat spacing | screenshot |",
-    "|---|---:|---:|---:|---:|---|---|---|---|",
-    ...results.map((row) => `| ${row.viewport} | ${row.screen} | ${row.players} | ${row.handSize} | ${row.overlapsFound} | ${row.scroll} | ${row.cardSizeMatch ? "match" : "bad"} | ${row.seatSpacing} | ${row.screenshot} |`),
-  ];
-  return `${lines.join("\n")}\n`;
-}
-
-async function run(): Promise<void> {
-  await mkdir(OUTPUT_ROOT, { recursive: true });
-  const browser = await chromium.launch({ headless: true });
-  const resultLabel = ACTIVE_VIEWPORTS.length === 1 ? viewportName(ACTIVE_VIEWPORTS[0]!) : "all";
-  try {
-    for (const viewport of ACTIVE_VIEWPORTS) {
-      await cardProof(browser, viewport);
-      console.log(`[ui-proof] ${viewportName(viewport)} lobby`);
-      await lobbyProof(browser, viewport);
-      for (const playerCount of [2, 4, 8]) {
-        console.log(`[ui-proof] ${viewportName(viewport)} game ${playerCount} players`);
-        await gameProof(browser, viewport, playerCount);
+    const room = runtime.rooms.get(code)!;
+    const state = room.game!;
+    // Arrange specific hands using real cards, then use a real play to open the UNO window.
+    const deck = createDeck(3000);
+    const fixtureHand = Array.from({ length: 25 }, (_, index) => deck[(index * 31 + 4) % deck.length]!);
+    state.players[0]!.hand = fixtureHand.slice(0, 7);
+    const runner = state.players[1]!;
+    const play: Card = { id: "proof-red-8", kind: "number", color: "red", value: 8 };
+    runner.hand = [play, { id: "proof-blue-4", kind: "number", color: "blue", value: 4 }];
+    state.currentPlayerIndex = 1;
+    state.currentColor = "red";
+    state.drewThisTurn = false;
+    await send(peers[0]!, "game:play", { cardId: play.id });
+    await send(peers[0]!, "player:reaction", { messageId: "Dang!" });
+    await expect(page.getByText("UNO?", { exact: true })).toBeVisible();
+    await expect(page.getByText("Dang!", { exact: true })).toBeVisible();
+    for (const handSize of [7, 15, 25]) {
+      if (handSize !== 7) {
+        state.players[0]!.hand = fixtureHand.slice(0, handSize);
+        await send(peers[0]!, "player:reaction", { messageId: "Dang!" });
+      }
+      for (const size of viewports) {
+        await expect(page.getByText("UNO?", { exact: true })).toBeVisible();
+        await expect(page.getByText("Dang!", { exact: true })).toBeVisible();
+        await capture(page, size, `game-${playerCount}p-hand-${handSize}.png`, "game", playerCount, handSize);
       }
     }
-    await writeFile(path.join(OUTPUT_ROOT, `results-${resultLabel}.json`), JSON.stringify(results, null, 2));
-    await writeFile(path.join(OUTPUT_ROOT, `results-${resultLabel}.md`), resultsMarkdown());
-    await writeFile(path.join(OUTPUT_ROOT, "results.md"), resultsMarkdown());
-    console.log(resultsMarkdown());
+    if (playerCount === 8) {
+      for (const remaining of [7, 6, 5, 4, 3]) {
+        const name = names[remaining]!;
+        await page.getByRole("button", { name: `Manage ${name}` }).click();
+        await page.getByRole("button", { name: "Kick", exact: true }).first().click();
+        await page.getByRole("dialog", { name: "Confirm kick" }).getByRole("button", { name: "Kick", exact: true }).click();
+        for (const size of viewports) await capture(page, size, `seats-${remaining}p.png`, "game seats", remaining, 25);
+      }
+    }
+  } finally {
+    peers.forEach((socket) => socket.close());
+    await context.close();
+  }
+}
+
+async function run() {
+  assert(viewports.length, "Unknown proof viewport");
+  await mkdir(output, { recursive: true });
+  await runtime.start(realtimePort, "0.0.0.0");
+  const browser = await chromium.launch({ headless: true, executablePath: process.env.UI_PROOF_CHROMIUM });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    await page.goto(`${webUrl}/proof/cards`);
+    await page.addStyleTag({ content: "nextjs-portal { display: none !important; }" });
+    await expect(page.locator("[data-card-proof]")).toBeVisible();
+    await page.screenshot({ path: path.join(output, "cards-all-types-64-80-96.png"), fullPage: true });
+    await page.close();
+    await timerProof(browser);
+    await lobby(browser);
+    for (const count of [2, 4, 8]) await game(browser, count);
+    const table = ["| Viewport | Screen | Players | Hand size | Overlaps | Scroll | Screenshot |", "|---|---|---:|---:|---:|---|---|", ...rows].join("\n");
+    await writeFile(path.join(output, "results.md"), `${table}\n`);
+    await writeFile(path.join(output, "measurements.json"), `${JSON.stringify(measurements, null, 2)}\n`);
+    console.log(table);
   } finally {
     await browser.close();
+    await runtime.close();
   }
 }
 
-run().catch((error) => {
-  console.error("[ui-proof] failed", error instanceof Error ? error.stack ?? error.message : error);
-  process.exitCode = 1;
-});
+run().catch((error) => { console.error(error); process.exitCode = 1; });

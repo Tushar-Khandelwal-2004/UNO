@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type RefObject } from "react";
+import { useCallback, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type RefObject } from "react";
 import type { Card } from "@uno/game-engine";
 
 interface PointerState {
@@ -36,7 +36,6 @@ export interface CardDragState {
     onPointerCancel: () => void;
     onKeyDown: (event: KeyboardEvent<HTMLButtonElement>) => void;
     onContextMenu: (event: MouseEvent<HTMLButtonElement>) => void;
-    style: CSSProperties;
   };
 }
 
@@ -88,10 +87,13 @@ export function useCardDrag({ hand, legalCardIds, isMyTurn, onPlay, onIllegalTap
   }, [isMyTurn, legalCardIds, onLockedTap, onPlay, selectedCardId, showIllegalFeedback]);
 
   const dropSelectedCard = useCallback(() => {
-    if (!selectedCardId) return;
+    if (!isMyTurn || !selectedCardId || !legalCardIds.has(selectedCardId)) return;
     const card = hand.find((candidate) => candidate.id === selectedCardId);
-    if (card) onPlay(card);
-  }, [hand, onPlay, selectedCardId]);
+    if (card) {
+      setSelectedCardId(undefined);
+      onPlay(card);
+    }
+  }, [hand, isMyTurn, legalCardIds, onPlay, selectedCardId]);
 
   const getCardProps = useCallback((card: Card) => {
     const legal = isMyTurn && legalCardIds.has(card.id);
@@ -125,7 +127,7 @@ export function useCardDrag({ hand, legalCardIds, isMyTurn, onPlay, onIllegalTap
       onPointerUp: (event: PointerEvent<HTMLButtonElement>) => {
         const pointer = pointerRef.current;
         if (!pointer || pointer.pointerId !== event.pointerId) return;
-        if (pointer.dragging && isInsideDropTarget(dropTargetRef.current, event.clientX, event.clientY)) {
+        if (legal && pointer.dragging && isInsideDropTarget(dropTargetRef.current, event.clientX, event.clientY)) {
           setSelectedCardId(undefined);
           onPlay(card);
         } else if (!pointer.dragging) {
@@ -144,7 +146,6 @@ export function useCardDrag({ hand, legalCardIds, isMyTurn, onPlay, onIllegalTap
         playOrSelect(card);
       },
       onContextMenu: (event: MouseEvent<HTMLButtonElement>) => event.preventDefault(),
-      style: { touchAction: legal ? "none" : "auto" },
     };
   }, [clearDrag, isMyTurn, legalCardIds, onLockedTap, onPlay, playOrSelect, showIllegalFeedback]);
 

@@ -9,11 +9,9 @@ type ViewportState = {
   cardWidth: number;
 };
 
-function getCardWidth(width: number, height: number, centerHeight: number): number {
-  if (!width || !height) return 64;
-  const base = Math.max(44, Math.min(96, Math.min(height * 0.105, width * 0.17)));
-  if (!centerHeight || centerHeight >= base * 1.47 + 72) return base;
-  return Math.max(44, Math.min(base, (centerHeight - 72) / 1.47));
+function getCardWidth(width: number, height: number): number {
+  if (height < 480 && width > height) return 36;
+  return Math.max(44, Math.min(96, height * 0.105, width * 0.17));
 }
 
 export function useViewport() {
@@ -38,21 +36,13 @@ export function useViewport() {
     const update = () => {
       const width = innerWidth;
       const height = visualViewport?.height ?? innerHeight;
-      const centerHeight = document.querySelector<HTMLElement>("[data-layout-role='table'] .table-center-zone")?.clientHeight ?? 0;
-      setSize({ width, height, reduced: media.matches, cardWidth: getCardWidth(width, height, centerHeight) });
+      setSize({ width, height, reduced: media.matches, cardWidth: getCardWidth(width, height) });
     };
-    const table = document.querySelector<HTMLElement>("[data-layout-role='table']");
-    const observer = table ? new ResizeObserver(update) : undefined;
-    if (table) observer?.observe(table);
-    const mutationObserver = new MutationObserver(update);
-    mutationObserver.observe(document.body, { childList: true, subtree: true });
     update();
     window.addEventListener("resize", update);
     visualViewport?.addEventListener("resize", update);
     media.addEventListener("change", update);
     return () => {
-      observer?.disconnect();
-      mutationObserver.disconnect();
       window.removeEventListener("resize", update);
       visualViewport?.removeEventListener("resize", update);
       media.removeEventListener("change", update);
