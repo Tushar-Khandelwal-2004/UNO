@@ -115,13 +115,16 @@ export function createRealtimeServer(options: RealtimeServerOptions = {}): Realt
   const reactionDurationMs = options.reactionDurationMs ?? REACTION_DURATION_MS;
   const reactionCooldownMs = options.reactionCooldownMs ?? REACTION_COOLDOWN_MS;
   const random = options.random ?? Math.random;
-  const webOrigin = options.webOrigin ?? process.env.WEB_ORIGIN ?? "http://localhost:3000";
+  const webOrigins = (options.webOrigin ?? process.env.WEB_ORIGIN ?? "http://localhost:3000")
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean);
   const app = Fastify({ logger: options.logger ?? false });
-  const io = new Server(app.server, { cors: { origin: webOrigin, credentials: true } });
+  const io = new Server(app.server, { cors: { origin: webOrigins, credentials: true } });
   const rooms = new Map<string, Room>();
   const socketRooms = new Map<string, string>();
 
-  void app.register(cors, { origin: webOrigin, credentials: true });
+  void app.register(cors, { origin: webOrigins, credentials: true });
   app.get("/health", async () => ({ ok: true, rooms: rooms.size }));
 
   function randomRoomCode(): string {
