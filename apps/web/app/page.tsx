@@ -72,19 +72,21 @@ export default function HomePage() {
 
   return (
     <main className="fixed inset-0 grid h-dvh place-items-center overflow-hidden bg-uno-background p-3 text-uno-text">
-      <section className="grid w-full max-w-xl gap-[clamp(8px,2dvh,24px)] rounded-panel border border-white/15 bg-gradient-to-br from-[#30383d]/95 to-[#202528]/95 p-[clamp(12px,4dvh,40px)] shadow-panel">
-        <div className="flex items-center gap-3">
-          <span className="grid h-9 w-14 -rotate-6 place-items-center rounded-[50%] bg-gradient-to-br from-[#f6b900] via-[#ed2d42] to-[#457ce7] text-sm font-extrabold text-white">UNO</span>
-          <span className="text-xs font-extrabold uppercase tracking-[.16em] text-uno-muted">Private rooms · No sign-in</span>
+      <section className={`grid w-full max-w-xl gap-[clamp(8px,2dvh,24px)] rounded-panel border border-white/15 bg-gradient-to-br from-[#30383d]/95 to-[#202528]/95 p-[clamp(12px,4dvh,40px)] shadow-panel ${mode !== "choose" ? "[@media(max-height:479px)_and_(min-width:560px)]:max-w-3xl [@media(max-height:479px)_and_(min-width:560px)]:grid-cols-[1fr_1.4fr] [@media(max-height:479px)_and_(min-width:560px)]:gap-x-6" : ""}`}>
+        <div className="grid self-center gap-[clamp(8px,2dvh,24px)]">
+          <div className="flex items-center gap-3">
+            <span className="grid h-9 w-14 shrink-0 -rotate-6 place-items-center rounded-[50%] bg-gradient-to-br from-[#f6b900] via-[#ed2d42] to-[#457ce7] text-sm font-extrabold text-white [@media(max-height:400px)]:h-6 [@media(max-height:400px)]:w-10">UNO</span>
+            <span className="text-xs font-extrabold uppercase tracking-[.16em] text-uno-muted">Private rooms · No sign-in</span>
+          </div>
+          <div>
+            <h1 className="text-[clamp(26px,min(9vw,7dvh),64px)] leading-none font-extrabold tracking-[-.06em]">Ready to play?</h1>
+            <p className="mt-1 max-w-md text-sm leading-5 text-uno-muted sm:text-base [@media(max-height:400px)]:text-xs [@media(max-height:400px)]:leading-4">Create a room for your friends or join an existing game with a room code.</p>
+          </div>
         </div>
-        {kickedMessage ? <p role="alert" className="rounded-button border border-red-300/30 bg-red-500/15 px-3 py-2 text-sm font-extrabold text-red-100">{kickedMessage}</p> : null}
+        {kickedMessage ? <p role="alert" className="col-span-full rounded-button border border-red-300/30 bg-red-500/15 px-3 py-1 text-sm font-extrabold text-red-100">{kickedMessage}</p> : null}
 
         {mode === "choose" ? (
-          <div className="grid gap-3 [@media(max-height:479px)]:gap-2 [@media(max-height:479px)_and_(min-width:560px)]:grid-cols-2">
-            <div className="col-span-full">
-              <h1 className="text-[clamp(28px,min(9vw,8dvh),72px)] leading-none font-extrabold tracking-[-.06em]">Ready to play?</h1>
-              <p className="mt-2 max-w-md text-sm leading-5 text-uno-muted sm:text-base [@media(max-height:400px)]:hidden">Create a room for your friends or join an existing game with a room code.</p>
-            </div>
+          <div className="grid gap-3 [@media(max-height:479px)]:gap-2 [@media(max-height:400px)]:[&_small]:text-xs [@media(max-height:400px)]:[&_button]:gap-2 [@media(max-height:479px)_and_(min-width:560px)]:grid-cols-2">
             <button className="flex items-center gap-4 rounded-panel border border-white/20 bg-gradient-to-r from-[#6e3b34] to-[#3f3030] p-4 text-left transition-transform hover:-translate-y-0.5 hover:border-uno-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-uno-accent [@media(max-height:479px)]:p-2" onClick={() => setMode("create")}>
               <span className="grid h-11 w-11 shrink-0 place-items-center rounded-button bg-white/15 text-3xl">＋</span>
               <span><strong className="block text-base">Create room</strong><small className="block text-sm text-white/75">Start a new game and invite friends</small></span>
@@ -96,10 +98,13 @@ export default function HomePage() {
             <div className="col-span-full"><OnlineCounts /></div>
           </div>
         ) : (
-          <form className="grid gap-[clamp(8px,2dvh,16px)]" onSubmit={(event) => { event.preventDefault(); if (canSubmit) submit(); }}>
-            <div className="flex items-center gap-3">
+          <form className={`grid gap-[clamp(8px,2dvh,16px)] [@media(max-height:479px)_and_(min-width:560px)]:col-start-2 [@media(max-height:479px)_and_(min-width:560px)]:row-start-1 ${mode === "join" ? "[@media(max-height:450px)_and_(max-width:559px)]:grid-cols-2" : ""}`} onSubmit={(event) => { event.preventDefault(); if (canSubmit) submit(); }}>
+            <div className="col-span-full flex items-center gap-3">
               <button type="button" aria-label="Back to room options" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/10 text-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-uno-accent" onClick={() => { setMode("choose"); setError(""); }}>←</button>
-              <h1 className="text-[clamp(20px,min(6vw,6dvh),36px)] leading-tight font-extrabold">{mode === "create" ? "Create your room" : "Join your friends"}</h1>
+              <div>
+                <span className="block text-xs font-extrabold uppercase tracking-[.16em] text-uno-muted">{mode === "create" ? "New game" : "Join game"}</span>
+                <h2 className="text-[clamp(20px,min(6vw,5dvh),32px)] leading-tight font-extrabold">{mode === "create" ? "Create your room" : "Join your friends"}</h2>
+              </div>
             </div>
             <label className="grid gap-1 text-sm font-bold text-uno-muted">
               Your name
@@ -111,8 +116,8 @@ export default function HomePage() {
                 <input className="min-h-11 min-w-0 rounded-button border border-white/20 bg-[#1c2225] px-3 text-base uppercase tracking-[.18em] text-uno-text outline-none focus:border-uno-accent focus:ring-2 focus:ring-uno-accent/30" value={roomCode} maxLength={6} onChange={(event) => setRoomCode(event.target.value.toUpperCase())} placeholder="ABC123" />
               </label>
             ) : null}
-            <button type="submit" className="min-h-11 rounded-button bg-uno-accent px-4 font-extrabold text-[#493600] transition-transform hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-40" disabled={!canSubmit}>{busy ? "Connecting…" : mode === "create" ? "Create room" : "Join room"}</button>
-            {error ? <p role="alert" className="text-sm text-uno-error">{error}</p> : null}
+            <button type="submit" className="col-span-full min-h-11 rounded-button bg-uno-accent px-4 font-extrabold text-[#493600] transition-transform hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-40" disabled={!canSubmit}>{busy ? "Connecting…" : mode === "create" ? "Create room" : "Join room"}</button>
+            {error ? <p role="alert" className="col-span-full text-sm text-uno-error">{error}</p> : null}
           </form>
         )}
       </section>
