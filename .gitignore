@@ -3,6 +3,8 @@ node_modules/
 
 # Build output
 .next/
+.open-next/
+.wrangler/
 dist/
 out/
 coverage/

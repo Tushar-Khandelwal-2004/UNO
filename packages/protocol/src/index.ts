@@ -1,6 +1,12 @@
 import { z } from "zod";
 
 export const roomCodeSchema = z.string().trim().toUpperCase().regex(/^[A-Z0-9]{6}$/);
+export const DURABLE_ROOM_PREFIX = "0";
+
+export async function publicPlayerId(guestId: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(guestId));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
 
 export const displayNameSchema = z
   .string()

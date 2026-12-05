@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { io, type Socket } from "socket.io-client";
+import { connectRealtime, getRealtimeCredential, realtimePlayerId, type RealtimeSocket } from "../../realtime-client";
 import type { Card } from "@uno/game-engine";
 import { checkLayout, type LayoutRect } from "@uno/game-engine/layoutGeometry";
 import type { GameNotice, PublicRoom, QuickMessage, RoomSettingsPatch } from "@uno/protocol";
@@ -28,16 +28,7 @@ import { useViewport } from "./hooks/useViewport";
 import { seatPoint } from "./seatGeometry";
 import { getTurnSeconds } from "./timer";
 
-const REALTIME_URL = process.env.NEXT_PUBLIC_REALTIME_URL ?? "http://localhost:4000";
 const DEFAULT_SETTINGS = { startingHand: 7, turnSeconds: 30 as const, stackDrawCards: false, unoPenaltyCards: 4 as const, drawUntilPlayable: false, sevenZero: false };
-
-function getGuestId(): string {
-  const existing = window.localStorage.getItem("uno-guest-id");
-  if (existing) return existing;
-  const created = crypto.randomUUID();
-  window.localStorage.setItem("uno-guest-id", created);
-  return created;
-}
 
 function sortHand(cards: Card[]): Card[] {
   const colorOrder: Record<Card["color"], number> = { red: 0, yellow: 1, green: 2, blue: 3, wild: 4 };
@@ -68,7 +59,7 @@ export default function RoomPage() {
   const [hand, setHand] = useState<Card[]>([]);
   const [presentedHand, setPresentedHand] = useState<Card[]>([]);
   const [presentedCounts, setPresentedCounts] = useState<Record<string, number>>({});
-  const [socket, setSocket] = useState<Socket | null>(null);
+  const [socket, setSocket] = useState<RealtimeSocket | null>(null);
   const [error, setError] = useState("");
   const [toast, setToast] = useState("");
   const [pendingWild, setPendingWild] = useState<Card>();
@@ -96,14 +87,16 @@ export default function RoomPage() {
   const drawPileRef = useRef<HTMLDivElement>(null);
   const discardPileRef = useRef<HTMLDivElement>(null);
   const roomRef = useRef<PublicRoom | null>(null);
-  const socketRef = useRef<Socket | null>(null);
+  const socketRef = useRef<RealtimeSocket | null>(null);
   const handRef = useRef<Card[]>([]);
   const dealKeyRef = useRef("");
   const flightIdRef = useRef(0);
   const audioRef = useRef<AudioContext | undefined>(undefined);
   const inputLockedRef = useRef(false);
   const playedCardOrigin = useRef<{ id: string; x: number; y: number } | undefined>(undefined);
-  const guest = useMemo(() => typeof window === "undefined" ? "" : getGuestId(), []);
+  const [identity, setIdentity] = useState<{ code: string; playerId: string; credential: string }>();
+  const guest = identity?.code === code ? identity.playerId : "";
+  const credential = identity?.code === code ? identity.credential : "";
   const playerName = typeof window === "undefined" ? "" : window.localStorage.getItem(`uno-name:${code}`) ?? "";
   const player = room?.players.find((candidate) => candidate.id === guest);
   const settings = { ...DEFAULT_SETTINGS, ...(room?.settings ?? {}) };
@@ -203,8 +196,23 @@ export default function RoomPage() {
   }, []);
 
   useEffect(() => {
-    if (!playerName) { router.replace("/"); return; }
-    const nextSocket = io(REALTIME_URL, { auth: { guestId: guest }, autoConnect: false });
+    let active = true;
+    const guestId = getRealtimeCredential(code);
+    void realtimePlayerId(guestId, code).then((playerId) => {
+      if (active) setIdentity({ code, playerId, credential: guestId });
+    }).catch(() => {
+      if (active) setError("Unable to identify this browser.");
+    });
+    return () => { active = false; };
+  }, [code]);
+
+  useEffect(() => {
+    if (!playerName) {
+      router.replace(`/?${new URLSearchParams({ room: code })}`);
+      return;
+    }
+    if (!credential) return;
+    const nextSocket = connectRealtime(credential, code, false);
     socketRef.current = nextSocket;
     setSocket(nextSocket);
     let reconnecting = false;
@@ -323,7 +331,7 @@ export default function RoomPage() {
     nextSocket.on("connect_error", () => setError("Realtime server is unavailable."));
     nextSocket.connect();
     return () => { socketRef.current = null; nextSocket.disconnect(); };
-  }, [addFlight, code, guest, playerName, router, showToast]);
+  }, [addFlight, code, credential, guest, playerName, router, showToast]);
 
   useEffect(() => {
     const interval = window.setInterval(() => setNow(Date.now()), 250);

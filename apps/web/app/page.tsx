@@ -1,20 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { io, type Socket } from "socket.io-client";
+import { connectRealtime, getRealtimeCredential, type RealtimeSocket } from "./realtime-client";
+import { OnlineCounts } from "./online-counts";
 import { useRouter } from "next/navigation";
-import type { PublicRoom } from "@uno/protocol";
+import { roomCodeSchema, type PublicRoom } from "@uno/protocol";
 
-const REALTIME_URL = process.env.NEXT_PUBLIC_REALTIME_URL ?? "http://localhost:4000";
 type EntryMode = "choose" | "create" | "join";
-
-function getGuestId(): string {
-  const existing = window.localStorage.getItem("uno-guest-id");
-  if (existing) return existing;
-  const created = crypto.randomUUID();
-  window.localStorage.setItem("uno-guest-id", created);
-  return created;
-}
 
 export default function HomePage() {
   const router = useRouter();
@@ -23,10 +15,15 @@ export default function HomePage() {
   const [roomCode, setRoomCode] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [socket, setSocket] = useState<Socket | null>(null);
+  const [socket, setSocket] = useState<RealtimeSocket | null>(null);
   const [kickedMessage, setKickedMessage] = useState("");
 
   useEffect(() => {
+    const invite = roomCodeSchema.safeParse(new URLSearchParams(window.location.search).get("room"));
+    if (invite.success) {
+      setRoomCode(invite.data);
+      setMode("join");
+    }
     const message = window.localStorage.getItem("uno-kicked-message");
     if (message) { setKickedMessage(message); window.localStorage.removeItem("uno-kicked-message"); }
   }, []);
@@ -37,8 +34,9 @@ export default function HomePage() {
     };
   }, [socket]);
 
-  function connect(): Socket {
-    const nextSocket = io(REALTIME_URL, { auth: { guestId: getGuestId() } });
+  function connect(): RealtimeSocket {
+    const room = mode === "create" ? "new" : roomCode.trim().toUpperCase();
+    const nextSocket = connectRealtime(getRealtimeCredential(room), room);
     setSocket(nextSocket);
     return nextSocket;
   }
@@ -73,26 +71,27 @@ export default function HomePage() {
   const canSubmit = displayName.trim().length > 0 && !busy && (mode === "create" || roomCode.trim().length === 6);
 
   return (
-    <main className="fixed inset-0 grid place-items-center overflow-hidden bg-uno-background p-4 text-uno-text">
-      <section className="w-full max-w-xl rounded-panel border border-white/15 bg-gradient-to-br from-[#30383d]/95 to-[#202528]/95 p-8 shadow-panel sm:p-14">
-        <div className="mb-10 flex items-center gap-3">
+    <main className="fixed inset-0 grid place-items-center overflow-hidden bg-uno-background p-4 text-uno-text [@media(max-height:479px)]:p-2">
+      <section className="w-full max-w-xl rounded-panel border border-white/15 bg-gradient-to-br from-[#30383d]/95 to-[#202528]/95 p-8 shadow-panel sm:p-14 [@media(max-height:479px)]:p-4">
+        <div className="mb-10 flex items-center gap-3 [@media(max-height:479px)]:mb-2">
           <span className="grid h-9 w-14 -rotate-6 place-items-center rounded-[50%] bg-gradient-to-br from-[#f6b900] via-[#ed2d42] to-[#457ce7] text-sm font-extrabold text-white">UNO</span>
           <span className="text-xs font-extrabold uppercase tracking-[.16em] text-uno-muted">Private rooms · No sign-in</span>
         </div>
-        <h1 className="m-0 text-5xl font-extrabold tracking-[-.06em] sm:text-7xl">Ready to play?</h1>
-        <p className="mb-4 mt-3 max-w-md text-base leading-7 text-uno-muted">Create a room for your friends or join an existing game with a room code.</p>
+        <h1 className="m-0 text-5xl font-extrabold tracking-[-.06em] sm:text-7xl [@media(max-height:479px)]:text-3xl">Ready to play?</h1>
+        <p className="mb-4 mt-3 max-w-md text-base leading-7 text-uno-muted [@media(max-height:479px)]:mt-1 [@media(max-height:479px)]:mb-2 [@media(max-height:479px)]:text-sm [@media(max-height:479px)]:leading-5">Create a room for your friends or join an existing game with a room code.</p>
         {kickedMessage ? <p role="alert" className="mb-5 rounded-button border border-red-300/30 bg-red-500/15 px-3 py-2 text-sm font-extrabold text-red-100">{kickedMessage}</p> : null}
 
         {mode === "choose" ? (
-          <div className="grid gap-3">
-            <button className="flex items-center gap-4 rounded-panel border border-white/20 bg-gradient-to-r from-[#6e3b34] to-[#3f3030] p-4 text-left transition-transform hover:-translate-y-0.5 hover:border-uno-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-uno-accent" onClick={() => setMode("create")}>
+          <div className="grid gap-3 [@media(max-height:479px)]:gap-2">
+            <button className="flex items-center gap-4 rounded-panel border border-white/20 bg-gradient-to-r from-[#6e3b34] to-[#3f3030] p-4 text-left transition-transform hover:-translate-y-0.5 hover:border-uno-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-uno-accent [@media(max-height:479px)]:p-2" onClick={() => setMode("create")}>
               <span className="grid h-11 w-11 shrink-0 place-items-center rounded-button bg-white/15 text-3xl">＋</span>
               <span><strong className="block text-base">Create room</strong><small className="block text-sm text-white/75">Start a new game and invite friends</small></span>
             </button>
-            <button className="flex items-center gap-4 rounded-panel border border-white/20 bg-gradient-to-r from-[#234e75] to-[#293a4c] p-4 text-left transition-transform hover:-translate-y-0.5 hover:border-uno-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-uno-accent" onClick={() => setMode("join")}>
+            <button className="flex items-center gap-4 rounded-panel border border-white/20 bg-gradient-to-r from-[#234e75] to-[#293a4c] p-4 text-left transition-transform hover:-translate-y-0.5 hover:border-uno-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-uno-accent [@media(max-height:479px)]:p-2" onClick={() => setMode("join")}>
               <span className="grid h-11 w-11 shrink-0 place-items-center rounded-button bg-white/15 text-3xl">→</span>
               <span><strong className="block text-base">Join room</strong><small className="block text-sm text-white/75">Enter a room code from a friend</small></span>
             </button>
+            <OnlineCounts />
           </div>
         ) : (
           <div className="grid gap-4">

@@ -1,0 +1,86 @@
+name: Cloudflare production
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloudflare-${{ github.event_name == 'pull_request' && github.ref || 'production' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NEXT_PUBLIC_REALTIME_URL: https://uno-realtime.uno-web.workers.dev
+      NEXT_PUBLIC_LEGACY_REALTIME_URL: https://uno-realtime-tushar.onrender.com
+      NEXT_PUBLIC_REALTIME_TRANSPORT: websocket
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run build:packages
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build:cloudflare --workspace @uno/web
+
+      - name: Check deployment credentials
+        if: github.event_name != 'pull_request'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [[ -z "$CLOUDFLARE_API_TOKEN" || -z "$CLOUDFLARE_ACCOUNT_ID" ]]; then
+            echo "::error::Set CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID in repository Actions secrets."
+            exit 1
+          fi
+
+      - name: Skip superseded commits
+        if: github.event_name != 'pull_request'
+        id: release
+        run: |
+          latest=$(git ls-remote origin refs/heads/main | cut -f1)
+          test -n "$latest"
+          if [[ "$GITHUB_SHA" == "$latest" ]]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "A newer commit is already on main."
+          fi
+
+      - name: Deploy and verify the realtime Worker
+        if: steps.release.outputs.current == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          npm run deploy:cloudflare --workspace @uno/realtime -- --env production
+          curl --fail --silent --show-error --retry 5 --retry-all-errors --max-time 15 "$NEXT_PUBLIC_REALTIME_URL/health" | jq -e '.ok and .backend == "durable-objects"'
+          curl --fail --silent --show-error --retry 5 --retry-all-errors --max-time 15 "$NEXT_PUBLIC_REALTIME_URL/online" | jq -e '(.playersOnline | type == "number") and (.activeRooms | type == "number")'
+
+      - name: Deploy and verify the frontend Worker
+        if: steps.release.outputs.current == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          export WRANGLER_OUTPUT_FILE_PATH="$RUNNER_TEMP/uno-frontend-upload.jsonl"
+          npm run upload:cloudflare --workspace @uno/web -- --env production
+          version=$(jq -ers 'map(select(.type == "version-upload")) | last | .version_id' "$WRANGLER_OUTPUT_FILE_PATH")
+          unset WRANGLER_OUTPUT_FILE_PATH
+          npm exec --workspace @uno/web -- wrangler versions deploy --env production "$version@100%" --yes --message "$GITHUB_SHA"
+          curl --fail --silent --show-error --retry 5 --retry-all-errors --max-time 15 -D "$RUNNER_TEMP/uno-headers" -o /dev/null https://playuno.xyz/
+          grep -iq '^x-opennext: 1' "$RUNNER_TEMP/uno-headers"
