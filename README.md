@@ -1,43 +1,73 @@
 # UNO Multiplayer
 
-Play UNO with 2–8 players in your browser. Create a room and share the invite link or room code so friends can join. No account required.
+A real-time UNO game for 2–8 players on desktop and mobile browsers. Play as a guest, invite friends with a link or room code, and choose your house rules before the game starts.
 
-[Play online](https://playuno.xyz)
+**[Play now at playuno.xyz](https://playuno.xyz)**
 
-## Run locally
+## How to play
 
-You’ll need Node.js 20.9 or later and npm. From the project root, install dependencies:
+1. Choose **Create room** and enter a display name.
+2. Select **Copy invite** and send the link to your friends. They can also choose **Join room** and enter the room code.
+3. Set the house rules in the lobby and select **Start game** when at least two players have joined.
+4. Match the top card by color, number, or symbol, or play a Wild. Draw if you need a card, call UNO when you’re down to one, and be the first to empty your hand.
+
+The table supports drag-and-drop card play, preset quick messages, and automatic reconnection after a temporary disconnect.
+
+### Room settings
+
+| Setting | Default | Options |
+| --- | --- | --- |
+| Starting hand | 7 cards | Deal 5–10 cards per player |
+| Turn timer | 30 seconds | Off, 15, 30, 45, or 60 seconds |
+| UNO penalty | 4 cards | Draw 2 or 4 cards for missing UNO |
+| Stack draw cards | Off | Let Draw Two and Wild Draw Four build a penalty |
+| Draw until playable | Off | Keep drawing until a playable card appears |
+| Seven and zero | Off | A 7 swaps hands with another player. A 0 rotates all hands. |
+
+## Local development
+
+Use Node.js 24 to match CI. The root package declares Node.js 20.9 as its minimum. Run these commands from the repository root:
 
 ```sh
 npm ci
-```
-
-Start the game server:
-
-```sh
 npm run dev:realtime
 ```
 
-In a second terminal, start the website:
+Leave the game server running and start the web app in a second terminal:
 
 ```sh
 npm run dev:web
 ```
 
-Open [localhost:3000](http://localhost:3000). The website connects to the game server at `http://localhost:4000` by default. To try a match on one device, join the same room from a separate browser profile or a private window.
+Open [localhost:3000](http://localhost:3000). To test a match on one device, create a room in your regular browser window and join it in a private window or a separate browser profile.
 
-## Project layout
+The default setup needs no environment variables. The local game server listens on port 4000, and its health endpoint is [localhost:4000/health](http://localhost:4000/health). If you change the ports, set `PORT` on the game server, `NEXT_PUBLIC_REALTIME_URL` on the web app, and `WEB_ORIGIN` on the game server to match your frontend origin.
 
-| Folder | Purpose |
+## Project structure
+
+| Path | What it does |
 | --- | --- |
-| `apps/web` | Next.js website |
-| `apps/realtime` | Fastify and Socket.IO server for local development, plus the Cloudflare Worker for deployment |
-| `packages/game-engine` | Game rules and state |
-| `packages/protocol` | Shared types and message schemas |
+| [apps/web](apps/web) | Next.js, React, and Tailwind CSS frontend for the lobby and game table |
+| [apps/realtime](apps/realtime) | Fastify and Socket.IO for local development, plus a Cloudflare Worker for production WebSocket connections |
+| [packages/game-engine](packages/game-engine) | Game rules, legal moves, and state transitions |
+| [packages/protocol](packages/protocol) | Shared TypeScript types and validation schemas for room settings and messages |
 
-## Checks
+The server validates moves and sends each player a view of the room that includes their own hand and their opponents’ card counts.
+
+## Tests and builds
+
+Run these from the repository root before opening a pull request:
 
 ```sh
 npm test
 npm run typecheck
+npm run build
 ```
+
+Tests cover game rules, room settings, real-time behavior, and table layout. The [scripts](scripts) directory also contains real-time and settings smoke checks and a Playwright script for verifying the game table at different viewport sizes.
+
+## Production deployment
+
+[playuno.xyz](https://playuno.xyz) runs on Cloudflare Workers. OpenNext packages the Next.js frontend, while a separate Worker handles WebSocket connections and uses Durable Objects to store room state and track online presence.
+
+The [GitHub Actions workflow](.github/workflows/cloudflare.yml) runs tests, type checks, and a Cloudflare build on pull requests to `main`. On pushes to `main`, it deploys the realtime Worker first, checks its health and presence endpoints, then deploys and verifies the frontend.
