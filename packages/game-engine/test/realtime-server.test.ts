@@ -136,11 +136,14 @@ describe("realtime server authoritative rules", () => {
     const result = await emitAck(match.first, "game:play", { cardId: "winning-card" });
 
     expect(result.ok).toBe(true);
-    expect(room.status).toBe("finished");
-    expect(room.game?.status).toBe("finished");
+    expect(room.status).toBe("open");
+    expect(room.game).toBeUndefined();
+    expect(result.room?.lastWinner?.id).toBe("server-test-p1");
     expect(room.turnTimer).toBeUndefined();
     expect(room.turnEndsAt).toBeUndefined();
     expect(room.unoMissed).toBeUndefined();
+    vi.advanceTimersByTime(5 * 60_000);
+    expect(match.runtime.rooms.get(match.roomCode)).toBe(room);
   });
 
   const alice = "server-test-p1";
@@ -208,8 +211,42 @@ describe("realtime server authoritative rules", () => {
     expect((await emitAck(match.second, "game:draw")).room?.game?.unoMissed?.playerId).toBe(alice);
     expect((await emitAck(match.second, "game:pass")).room?.game?.unoMissed?.playerId).toBe(alice);
     room.game!.players[0]!.hand[0] = { id: "last-red", color: "red", kind: "number", value: 2 };
-    expect((await emitAck(match.first, "game:play", { cardId: "last-red" })).room?.game).toMatchObject({ winnerId: alice });
+    expect((await emitAck(match.first, "game:play", { cardId: "last-red" })).room?.lastWinner).toEqual({ id: alice, displayName: "Alice" });
     expect(room.unoMissed).toBeUndefined();
+  });
+
+  it("returns every player to the same lobby after a win and starts a fresh game with updated rules", async () => {
+    const match = await startMatch({ three: true });
+    const room = roomOf(match.runtime, match.roomCode);
+    const settings = { ...room.settings };
+    setCurrentPlayerHand(room, alice, [{ id: "winning-red", color: "red", kind: "number", value: 2 }]);
+    room.players[0]!.unoCalled = true;
+    const lobbyStates = [match.first, match.second, match.third!].map((socket) => new Promise<PublicRoom>((resolve) => {
+      const onState = (state: PublicRoom) => {
+        if (state.status !== "open") return;
+        socket.off("room:state", onState);
+        resolve(state);
+      };
+      socket.on("room:state", onState);
+    }));
+
+    expect((await emitAck(match.first, "game:play", { cardId: "winning-red" })).ok).toBe(true);
+    for (const lobby of await Promise.all(lobbyStates)) {
+      expect(lobby).toMatchObject({ code: match.roomCode, status: "open", settings, lastWinner: { id: alice, displayName: "Alice" } });
+      expect(lobby.game).toBeUndefined();
+      expect(lobby.players.map(({ displayName, connected, isHost, cardCount, unoCalled }) => [displayName, connected, isHost, cardCount, unoCalled])).toEqual([
+        ["Alice", true, true, 0, false], ["Bob", true, false, 0, false], ["Casey", true, false, 0, false],
+      ]);
+    }
+    expect(room.cleanupAt).toBeUndefined();
+    expect(room.turnEndsAt).toBeUndefined();
+    expect(await emitAck(match.second, "room:settings", { startingHand: 5 })).toMatchObject({ code: "NOT_HOST" });
+    expect((await emitAck(match.first, "room:settings", { startingHand: 5, turnSeconds: 30 })).ok).toBe(true);
+    const rematch = await emitAck(match.first, "room:start");
+    expect(rematch.room).toMatchObject({ code: match.roomCode, status: "in_game", settings: { startingHand: 5, turnSeconds: 30 } });
+    expect(rematch.room?.lastWinner).toBeUndefined();
+    expect(rematch.room?.players.map((player) => player.cardCount)).toEqual([5, 5, 5]);
+    expect(rematch.room?.game?.turnEndsAt).toEqual(expect.any(Number));
   });
 
   it("closes missed UNO on an ordinary next play without a penalty", async () => {
