@@ -1,0 +1,12 @@
+{
+  "name": "playuno",
+  "short_name": "playuno",
+  "start_url": "/",
+  "icons": [
+    {
+      "src": "/brand/app-icon.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml"
+    }
+  ]
+}

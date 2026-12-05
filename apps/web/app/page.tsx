@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useState } from "react";
 import { connectRealtime, getRealtimeCredential, type RealtimeSocket } from "./realtime-client";
 import { OnlineCounts } from "./online-counts";
@@ -75,7 +76,13 @@ export default function HomePage() {
       <section className={`grid w-full max-w-xl gap-[clamp(8px,2dvh,24px)] rounded-panel border border-white/15 bg-gradient-to-br from-[#30383d]/95 to-[#202528]/95 p-[clamp(12px,4dvh,40px)] shadow-panel ${mode !== "choose" ? "[@media(max-height:479px)_and_(min-width:560px)]:max-w-3xl [@media(max-height:479px)_and_(min-width:560px)]:grid-cols-[1fr_1.4fr] [@media(max-height:479px)_and_(min-width:560px)]:gap-x-6" : ""}`}>
         <div className="grid self-center gap-[clamp(8px,2dvh,24px)]">
           <div className="flex items-center gap-3">
-            <span className="grid h-9 w-14 shrink-0 -rotate-6 place-items-center rounded-[50%] bg-gradient-to-br from-[#f6b900] via-[#ed2d42] to-[#457ce7] text-sm font-extrabold text-white [@media(max-height:400px)]:h-6 [@media(max-height:400px)]:w-10">UNO</span>
+            <Image
+              src="/brand/logo-primary-dark.svg"
+              alt="playuno"
+              width={1136}
+              height={296}
+              className="h-auto w-28 shrink-0 [@media(max-height:400px)]:w-24"
+            />
             <span className="text-xs font-extrabold uppercase tracking-[.16em] text-uno-muted">Private rooms · No sign-in</span>
           </div>
           <div>
