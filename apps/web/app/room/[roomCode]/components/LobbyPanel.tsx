@@ -15,7 +15,10 @@ export function LobbyPanel({ room, isHost, onStart, onTransferHost, onKick, onSe
 
   return (
     <div data-layout-role="lobby-panel" className="grid h-full min-h-0 w-full max-w-3xl grid-rows-[auto_auto_minmax(0,1fr)_auto] gap-2 overflow-hidden rounded-panel border border-white/10 bg-[radial-gradient(circle_at_50%_30%,rgb(255_255_255_/_4%),transparent_50%),linear-gradient(145deg,#30383d,#202528)] p-3 text-center shadow-panel sm:p-5 [@media(max-height:479px)]:gap-1 [@media(max-height:479px)]:p-2">
-      <h1 className="m-0 text-xl font-extrabold tracking-tight">Room lobby</h1>
+      <div className="flex flex-wrap items-baseline justify-center gap-x-3 gap-y-0.5">
+        <h1 className="m-0 text-xl font-extrabold tracking-tight">Room lobby</h1>
+        {room.lastWinner ? <p role="status" className="m-0 text-xs font-extrabold text-uno-accent">{room.lastWinner.displayName} won the last game</p> : null}
+      </div>
       <div className="flex items-center justify-center gap-3 text-xs text-uno-muted"><span className="font-extrabold uppercase tracking-[.12em]">Room code</span><strong className="text-xl tracking-[.16em] text-white">{room.code}</strong><button type="button" onClick={onCopy} className="rounded-full bg-white/10 px-3 py-1.5 text-xs font-extrabold text-white hover:bg-white/20">Copy</button></div>
       <div className="grid min-h-0 grid-rows-[auto_minmax(0,1fr)] gap-2 text-left">
         <div className="flex gap-2" aria-label="Lobby views">

@@ -71,6 +71,7 @@ export type Room = {
   settings: GameSettings;
   kickedGuestIds: Set<string>;
   game?: GameState;
+  lastWinner?: PublicRoom["lastWinner"];
   turnEndsAt?: number;
   turnTimer?: TimeoutHandle;
   timerToken: number;
@@ -159,6 +160,7 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
       rulesetVersion: "standard-v1",
       settings: room.settings,
       turnSeconds: room.settings.turnSeconds,
+      lastWinner: room.lastWinner,
       game: room.game ? publicGameState(room.game, {
         turnEndsAt: room.turnEndsAt,
         serverTime: clock.now(),
@@ -289,6 +291,18 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
 
   function finishIfNeeded(room: Room): void {
     if (room.game?.status !== "finished") return;
+    const winner = room.game.winnerId ? roomPlayer(room, room.game.winnerId) : undefined;
+    if (winner) {
+      room.lastWinner = { id: winner.id, displayName: winner.displayName };
+      room.status = "open";
+      room.game = undefined;
+      clearGameTimers(room);
+      for (const player of room.players) {
+        player.unoCalled = false;
+        player.lastReactionAt = undefined;
+      }
+      return;
+    }
     room.status = "finished";
     clearGameTimers(room);
     scheduleCleanup(room);
@@ -482,8 +496,10 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
       if (!room) return errorAck(ack, "NOT_IN_ROOM", "Join a room first.");
       const player = ensureRoomPlayer(socket, room);
       if (!player || player.id !== room.hostId) return errorAck(ack, "NOT_HOST", "Only the host can start the match.");
+      if (room.status !== "open") return errorAck(ack, "ROOM_NOT_READY", "The match has already started.");
       if (room.players.length < 2) return errorAck(ack, "ROOM_NOT_READY", "At least two players are required.");
       room.status = "in_game";
+      room.lastWinner = undefined;
       room.game = createGame(room.players.map(({ id, displayName }) => ({ id, displayName })), { random, settings: room.settings });
       startTurnTimer(room);
       ack({ ok: true, room: publicRoom(room) });

@@ -216,11 +216,46 @@ export default function RoomPage() {
     socketRef.current = nextSocket;
     setSocket(nextSocket);
     let reconnecting = false;
+    const roundTimers = new Set<number>();
+    const scheduleRoundTask = (task: () => void, delay: number) => {
+      const timer = window.setTimeout(() => {
+        roundTimers.delete(timer);
+        task();
+      }, delay);
+      roundTimers.add(timer);
+    };
+    const clearRoundTasks = () => {
+      for (const timer of roundTimers) window.clearTimeout(timer);
+      roundTimers.clear();
+    };
+    const updateRoom = (nextRoom: PublicRoom) => {
+      if (nextRoom.status === "open" && roomRef.current?.game) {
+        clearRoundTasks();
+        handRef.current = [];
+        dealKeyRef.current = "";
+        inputLockedRef.current = false;
+        playedCardOrigin.current = undefined;
+        setHand([]);
+        setPresentedHand([]);
+        setPresentedCounts({});
+        setDealSignal("");
+        setInputLocked(false);
+        setFlights([]);
+        setPendingLandings({});
+        setFlyingDiscardId(undefined);
+        setPendingWild(undefined);
+        setKickCandidate(undefined);
+        setMessageOpen(false);
+        setPenalties({});
+        setUnoBubbles({});
+      }
+      roomRef.current = nextRoom;
+      setRoom(nextRoom);
+    };
     nextSocket.on("connect", () => {
       nextSocket.emit("room:join", { roomCode: code, displayName: playerName }, (result: { ok: boolean; room?: PublicRoom; message?: string }) => {
         if (!result.ok || !result.room) { setError(result.message ?? "Unable to recover this room."); return; }
-        roomRef.current = result.room;
-        setRoom(result.room);
+        updateRoom(result.room);
         const receivedAt = Date.now();
         setNow(receivedAt);
         if (result.room.game?.serverTime !== undefined) setClockOffset(result.room.game.serverTime - receivedAt);
@@ -242,8 +277,7 @@ export default function RoomPage() {
       if (missed && missed.playerId !== guest && (missed.playerId !== previousMissed?.playerId || missed.openedAt !== previousMissed.openedAt)) {
         feedback.current.vibrate(45);
       }
-      roomRef.current = nextRoom;
-      setRoom(nextRoom);
+      updateRoom(nextRoom);
       const receivedAt = Date.now();
       setNow(receivedAt);
       if (nextRoom.game?.serverTime !== undefined) setClockOffset(nextRoom.game.serverTime - receivedAt);
@@ -277,7 +311,7 @@ export default function RoomPage() {
         if (previous?.game && nextRoom.game && !previous.game.pendingSwapPlayerId && increase > 0 && nextPlayer.id !== guest) {
           setPendingLandings((current) => ({ ...current, [nextPlayer.id]: (current[nextPlayer.id] ?? 0) + increase }));
           for (let index = 0; index < increase; index += 1) {
-            window.setTimeout(() => addFlight({
+            scheduleRoundTask(() => addFlight({
               from: centerOf("[data-layout-role='draw-pile']"),
               to: seatCenter(nextPlayer.id),
               duration: 300,
@@ -301,7 +335,7 @@ export default function RoomPage() {
       }
       feedback.current.tone("draw");
       setPendingLandings((current) => ({ ...current, [guest]: (current[guest] ?? 0) + added.length }));
-      added.forEach((card, index) => window.setTimeout(() => addFlight({
+      added.forEach((card, index) => scheduleRoundTask(() => addFlight({
         card,
         from: centerOf("[data-layout-role='draw-pile']"),
         to: centerOf("[data-layout-role='hand-section']"),
@@ -318,19 +352,19 @@ export default function RoomPage() {
       showToast(nextNotice.text);
       if (nextNotice.type === "draw_penalty" || nextNotice.type === "uno_penalty") {
         setPenalties((current) => ({ ...current, [nextNotice.playerId]: nextNotice.amount ?? 0 }));
-        window.setTimeout(() => setPenalties((current) => ({ ...current, [nextNotice.playerId]: 0 })), 2200);
+        scheduleRoundTask(() => setPenalties((current) => ({ ...current, [nextNotice.playerId]: 0 })), 2200);
         if (nextNotice.playerId === guest) { feedback.current.vibrate(120); feedback.current.tone("penalty"); }
       }
       if (nextNotice.type === "uno_called") {
         const { playerId, id } = nextNotice;
         setUnoBubbles((current) => ({ ...current, [playerId]: id }));
-        window.setTimeout(() => setUnoBubbles((current) => current[playerId] === id ? { ...current, [playerId]: undefined } : current), 2000);
+        scheduleRoundTask(() => setUnoBubbles((current) => current[playerId] === id ? { ...current, [playerId]: undefined } : current), 2000);
         feedback.current.tone("uno");
       }
     });
     nextSocket.on("connect_error", () => setError("Realtime server is unavailable."));
     nextSocket.connect();
-    return () => { socketRef.current = null; nextSocket.disconnect(); };
+    return () => { clearRoundTasks(); socketRef.current = null; nextSocket.disconnect(); };
   }, [addFlight, code, credential, guest, playerName, router, showToast]);
 
   useEffect(() => {

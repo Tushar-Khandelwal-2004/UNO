@@ -97,6 +97,7 @@ export interface PublicRoom {
   rulesetVersion: string;
   settings: RoomSettings;
   turnSeconds: RoomSettings["turnSeconds"];
+  lastWinner?: { id: string; displayName: string };
   game?: {
     currentPlayerId: string;
     currentColor: string;
