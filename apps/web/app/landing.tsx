@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { connectRealtime, getRealtimeCredential, type RealtimeSocket } from "./realtime-client";
+import Image from "next/image";
 import Link from "next/link";
 import { LandingFan } from "./landing-fan";
 import { useRouter } from "next/navigation";
@@ -81,7 +82,13 @@ export default function Landing() {
       className={`fixed inset-0 isolate grid h-dvh grid-rows-[auto_minmax(0,1fr)_var(--fan-space)] overflow-hidden bg-landing-table text-stone-100 [font-family:var(--font-nunito)] ${mode === "choose" ? "[--fan-space:clamp(78px,22dvh,254px)]" : "[--fan-space:clamp(52px,14dvh,112px)] [@media(max-height:400px)_and_(max-width:559px)]:[--fan-space:38px]"}`}
     >
       <header className="relative z-10 flex min-h-14 items-center justify-between gap-3 px-[clamp(14px,4vw,64px)] pt-[env(safe-area-inset-top)] text-xs [@media(max-height:479px)]:min-h-11">
-        <span className="inline-flex items-center gap-2 font-extrabold tracking-[.06em]"><span aria-hidden="true" className="size-1.5 rounded-full bg-stone-400" />playuno.xyz</span>
+        <Image
+          src="/brand/logo-primary-dark.svg"
+          alt="playuno"
+          width={1136}
+          height={296}
+          className="h-auto w-28 shrink-0 [@media(max-height:479px)]:w-24"
+        />
         <a href="https://github.com/Tushar-Khandelwal-2004" className="inline-flex min-h-11 items-center rounded-sm text-stone-300 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">Contact me on GitHub</a>
       </header>
 
