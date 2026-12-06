@@ -10,7 +10,7 @@ const cards = [
   { value: 3, face: "#2069cc", ink: "#174e9c", x: 0.75, y: 0.16, angle: 20 },
 ];
 
-export function LandingFan({ compact }: { compact: boolean }) {
+export function LandingFan({ compact, raised = false }: { compact: boolean; raised?: boolean }) {
   const [spread, setSpread] = useState(false);
 
   return (
@@ -20,7 +20,7 @@ export function LandingFan({ compact }: { compact: boolean }) {
       onPointerUp={(event) => {
         if (event.pointerType !== "mouse") setSpread((current) => !current);
       }}
-      className={`relative mx-auto w-[min(66vw,440px)] touch-manipulation overflow-y-clip select-none ${compact ? "[--fan-card:clamp(36px,min(16vw,14dvh),92px)] [@media(max-height:400px)_and_(max-width:559px)]:[--fan-card:32px]" : "[--fan-card:clamp(42px,min(16vw,19dvh),176px)]"} ${spread ? "[--fan-spread:1.17] [--fan-lift:-7px]" : "[--fan-spread:1] [--fan-lift:0px]"} hover:[--fan-spread:1.17] hover:[--fan-lift:-7px]`}
+      className={`relative mx-auto ${raised ? "w-full max-w-[440px]" : "w-[min(66vw,440px)]"} touch-manipulation overflow-y-clip select-none ${compact ? "[--fan-card:clamp(36px,min(16vw,14dvh),92px)] [@media(max-height:400px)_and_(max-width:559px)]:[--fan-card:32px]" : "[--fan-card:clamp(72px,17vw,148px)]"} ${spread ? "[--fan-spread:1.17] [--fan-lift:-7px]" : "[--fan-spread:1] [--fan-lift:0px]"} hover:[--fan-spread:1.17] hover:[--fan-lift:-7px]`}
     >
       {cards.map(({ value, face, ink, x, y, angle }, index) => (
         <div
@@ -33,7 +33,7 @@ export function LandingFan({ compact }: { compact: boolean }) {
             "--fan-delay": `${800 + index * 85}ms`,
             "--drift-delay": `${1550 + index * 145}ms`,
           } as CSSProperties}
-          className="absolute bottom-[calc(var(--fan-card)*-.47)] left-1/2 w-(--fan-card) -translate-x-1/2 [animation:landing-card-in_690ms_var(--fan-delay)_cubic-bezier(.2,.75,.25,1)_both] motion-reduce:animate-none"
+          className={`absolute ${raised ? "bottom-[12%]" : "bottom-[calc(var(--fan-card)*-.47)]"} left-1/2 w-(--fan-card) -translate-x-1/2 [animation:landing-card-in_690ms_var(--fan-delay)_cubic-bezier(.2,.75,.25,1)_both] motion-reduce:animate-none`}
         >
           <div className="origin-[50%_86%] [transform:translate(calc(var(--fan-card)*var(--fan-x)*var(--fan-spread)),calc(var(--fan-card)*var(--fan-y)_+_var(--fan-lift)))_rotate(calc(var(--fan-angle)*var(--fan-spread)))] transition-transform duration-300 ease-out motion-reduce:transition-none">
             <svg viewBox="0 0 100 145" className="block w-full drop-shadow-[0_12px_18px_#0009] motion-safe:[animation:landing-card-drift_5s_var(--drift-delay)_ease-in-out_infinite]">
