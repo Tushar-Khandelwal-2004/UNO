@@ -112,7 +112,7 @@ export default function Landing() {
             <h1 className="text-[clamp(46px,min(12vw,15dvh),156px)] leading-[.94] font-black tracking-[-.075em] motion-safe:animate-[landing-rise_700ms_cubic-bezier(.2,.75,.25,1)_both]">
               Deal me in<span className="text-[#f3ca65]">.</span>
             </h1>
-            <p className="text-[clamp(14px,2.7dvh,22px)] tracking-wide text-stone-300 motion-safe:animate-[landing-rise_700ms_100ms_cubic-bezier(.2,.75,.25,1)_both]">Free to play. No sign in.</p>
+            <p className="text-[clamp(14px,2.7dvh,22px)] tracking-wide text-stone-300 motion-safe:animate-[landing-rise_700ms_100ms_cubic-bezier(.2,.75,.25,1)_both]">Play UNO online with friends. Free, no sign-in.</p>
             <div className="flex flex-wrap items-center justify-center gap-x-[clamp(14px,3vw,32px)] gap-y-1 pt-[clamp(0px,1dvh,12px)] motion-safe:animate-[landing-rise_700ms_200ms_cubic-bezier(.2,.75,.25,1)_both]">
               <button type="button" onClick={() => setMode("create")} className="relative isolate min-h-[clamp(44px,7dvh,68px)] rounded-full bg-[#f3ca65] px-[clamp(26px,5vw,58px)] text-[clamp(16px,2.6dvh,21px)] font-black text-[#241b0a] transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white motion-reduce:transition-none">
                 <span aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-full border border-[#f3ca65] opacity-0 motion-safe:animate-[landing-pulse_5s_2s_ease-out_infinite]" />

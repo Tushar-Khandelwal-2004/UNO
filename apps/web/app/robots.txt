@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://playuno.xyz/sitemap.xml
