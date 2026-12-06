@@ -89,7 +89,18 @@ export default function Landing() {
           height={296}
           className="h-auto w-28 shrink-0 [@media(max-height:479px)]:w-24"
         />
-        <a href="https://github.com/Tushar-Khandelwal-2004" className="inline-flex min-h-11 items-center rounded-sm text-stone-300 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">Contact me on GitHub</a>
+        <div className="flex shrink-0 items-center [&>a]:grid [&>a]:size-11 [&>a]:place-items-center [&>a]:rounded-full [&>a]:text-stone-300 [&>a:focus-visible]:outline-2 [&>a:focus-visible]:outline-offset-2 [&>a:focus-visible]:outline-white">
+          <a href="https://github.com/Tushar-Khandelwal-2004" aria-label="GitHub profile">
+            <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5 translate-x-1 fill-current hover:text-white">
+              <path d="M12 .75a11.25 11.25 0 0 0-3.56 21.92c.56.1.77-.24.77-.54v-2.09c-3.13.68-3.79-1.33-3.79-1.33-.51-1.3-1.25-1.65-1.25-1.65-1.02-.7.08-.69.08-.69 1.13.08 1.72 1.16 1.72 1.16 1 1.72 2.63 1.22 3.27.93.1-.73.39-1.22.71-1.5-2.5-.29-5.12-1.25-5.12-5.56 0-1.23.44-2.23 1.16-3.02-.12-.29-.5-1.43.11-2.98 0 0 .95-.3 3.1 1.15a10.8 10.8 0 0 1 5.64 0c2.15-1.45 3.09-1.15 3.09-1.15.62 1.55.23 2.69.12 2.98.72.79 1.15 1.79 1.15 3.02 0 4.32-2.63 5.27-5.14 5.55.41.35.76 1.03.76 2.08v3.1c0 .3.21.65.77.54A11.25 11.25 0 0 0 12 .75Z" />
+            </svg>
+          </a>
+          <a href="https://x.com/Beluga_69_69" aria-label="X profile">
+            <svg aria-hidden="true" viewBox="0 0 24 24" className="size-[18px] -translate-x-1 fill-current hover:text-white">
+              <path d="M18.9 2H22l-6.8 7.8L23.2 22h-6.3l-4.9-7.2L5.7 22H2.6l7.3-8.4L2.2 2h6.5l4.4 6.6L18.9 2Zm-1.1 18h1.7L7.7 3.9H5.9L17.8 20Z" />
+            </svg>
+          </a>
+        </div>
       </header>
 
       <section data-landing-content className="relative z-10 grid min-h-0 place-items-center px-[clamp(16px,5vw,48px)]">
@@ -144,8 +155,7 @@ export default function Landing() {
       </section>
 
       <LandingFan compact={mode !== "choose"} />
-      <footer className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex items-end justify-between px-[clamp(10px,3vw,48px)] pb-[env(safe-area-inset-bottom)] text-[11px] leading-tight text-stone-400">
-        <span className={`mb-3 max-w-[64px] sm:max-w-none ${mode === "choose" ? "" : "[@media(max-height:400px)_and_(max-width:559px)]:mb-1 [@media(max-height:400px)_and_(max-width:559px)]:max-w-[86px]"}`}>Not affiliated with Mattel</span>
+      <footer className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex justify-end px-[clamp(10px,3vw,48px)] pb-[env(safe-area-inset-bottom)] text-[11px] leading-tight">
         <Link href="/how-to-play" className="pointer-events-auto inline-flex min-h-11 items-center rounded-sm text-stone-300 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">How to play</Link>
       </footer>
     </main>
