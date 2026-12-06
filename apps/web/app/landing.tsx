@@ -82,13 +82,15 @@ export default function Landing() {
       className={`fixed inset-0 isolate grid h-dvh grid-rows-[auto_minmax(0,1fr)_var(--fan-space)] overflow-hidden bg-landing-table text-stone-100 [font-family:var(--font-nunito)] ${mode === "choose" ? "[--fan-space:clamp(78px,22dvh,254px)]" : "[--fan-space:clamp(52px,14dvh,112px)] [@media(max-height:400px)_and_(max-width:559px)]:[--fan-space:38px]"}`}
     >
       <header className="relative z-10 flex min-h-14 items-center justify-between gap-3 px-[clamp(14px,4vw,64px)] pt-[env(safe-area-inset-top)] text-xs [@media(max-height:479px)]:min-h-11">
-        <Image
-          src="/brand/logo-primary-dark.svg"
-          alt="playuno"
-          width={1136}
-          height={296}
-          className="h-auto w-28 shrink-0 [@media(max-height:479px)]:w-24"
-        />
+        <a href="/" aria-label="playuno home" className="inline-flex min-h-11 shrink-0 items-center rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+          <Image
+            src="/brand/logo-primary-dark.svg"
+            alt=""
+            width={1136}
+            height={296}
+            className="h-auto w-28 [@media(max-height:479px)]:w-24"
+          />
+        </a>
         <div className="flex shrink-0 items-center [&>a]:grid [&>a]:size-11 [&>a]:place-items-center [&>a]:rounded-full [&>a]:text-stone-300 [&>a:focus-visible]:outline-2 [&>a:focus-visible]:outline-offset-2 [&>a:focus-visible]:outline-white">
           <a href="https://github.com/Tushar-Khandelwal-2004" aria-label="GitHub profile">
             <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5 translate-x-1 fill-current hover:text-white">
