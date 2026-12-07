@@ -76,7 +76,6 @@ function Footer({ prefix }: { prefix: string }) {
           <h2 className="arcade-label">Community</h2>
           <a className="arcade-nav arcade-label" href={profile.github} {...external}>GitHub</a>
           <a className="arcade-nav arcade-label" href={profile.x} {...external}>X</a>
-          <a className="arcade-nav arcade-label" href="https://buymeacoffee.com/tushar_khandelwal" {...external}>Buy me a coffee</a>
           <a className="arcade-nav arcade-label" href={repository + "/issues/new?template=bug-report.yml"} {...external}>Report a bug</a>
           <a className="arcade-nav arcade-label" href={repository + "/issues/new?template=feature-request.yml"} {...external}>Request a feature</a>
           <p>Questions or ideas? Open an issue on <a href={repository + "/issues/new/choose"} {...external}>GitHub</a> or message me on <a href={profile.x} {...external}>X</a>.</p>
@@ -91,7 +90,12 @@ function Footer({ prefix }: { prefix: string }) {
       <div className="arcade-wrap arcade-footer-bottom">
         <p>© 2026 PlayUNO</p>
         <a className="arcade-nav" href={profile.github} {...external}>Built by Tushar</a>
-        <a className="arcade-nav arcade-label" href="#top">Back to top</a>
+        <div className="flex items-center gap-4 min-[600px]:ml-auto">
+          <a href="https://buymeacoffee.com/tushar_khandelwal" className="rounded-md focus-visible:outline-2 focus-visible:outline-offset-4" {...external}>
+            <Image src="/brand/buy-me-a-coffee.png" alt="Buy Me a Coffee" width={545} height={153} className="h-11 w-auto" unoptimized />
+          </a>
+          <a className="arcade-nav arcade-label whitespace-nowrap" href="#top">Back to top</a>
+        </div>
       </div>
     </footer>
   );
