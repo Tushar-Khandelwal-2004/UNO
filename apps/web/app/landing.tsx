@@ -27,18 +27,17 @@ export default function QuickStart() {
       setRoomCode(invite.data);
       setMode("join");
     }
-    function syncHash() {
-      const hash = window.location.hash;
-      if (hash !== "#join" && hash !== "#quick-start") return;
-      setMode(hash === "#join" ? "join" : "create");
+    const section = title.current?.closest("section");
+    function selectMode(event: Event) {
+      const mode = (event as CustomEvent<EntryMode>).detail;
+      setMode(mode);
       setError("");
-      title.current?.focus();
     }
-    if (!invite.success && window.location.hash === "#join") syncHash();
-    window.addEventListener("hashchange", syncHash);
+    if (!invite.success && window.location.hash === "#join") setMode("join");
+    section?.addEventListener("playuno:entry-mode", selectMode);
     const message = window.localStorage.getItem("uno-kicked-message");
     if (message) { setKickedMessage(message); window.localStorage.removeItem("uno-kicked-message"); }
-    return () => window.removeEventListener("hashchange", syncHash);
+    return () => section?.removeEventListener("playuno:entry-mode", selectMode);
   }, []);
 
   useEffect(() => {
@@ -85,8 +84,9 @@ export default function QuickStart() {
   const canSubmit = displayName.trim().length > 0 && !busy && (mode === "create" || roomCode.trim().length === 6);
 
   return (
-    <section aria-labelledby="quick-heading" className="arcade-split arcade-quick relative" id="quick-start">
+    <section aria-labelledby="quick-heading" className="arcade-split arcade-quick relative" id="quick-start" tabIndex={-1}>
       <span id="join" className="absolute top-0 scroll-mt-5" aria-hidden="true" />
+      <span id="play-now" className="absolute top-0 scroll-mt-5" aria-hidden="true" />
       <div>
         <p className="arcade-kicker">01 / Get in the game</p>
         <h2 id="quick-heading" ref={title} tabIndex={-1} className="arcade-heading focus-visible:outline-2 focus-visible:outline-offset-4">Quick <span>start</span></h2>
@@ -99,7 +99,7 @@ export default function QuickStart() {
           <span className="size-[10px] rounded-full border border-white" />
         </div>
         <div className="mb-5 flex flex-wrap gap-[10px]">
-          <a href="#quick-start" aria-current={mode === "create" ? "true" : undefined} className={ghost} onClick={() => { setMode("create"); setError(""); }}>Create</a>
+          <a href="#quick-start" data-entry-focus="create" aria-current={mode === "create" ? "true" : undefined} className={ghost} onClick={() => { setMode("create"); setError(""); }}>Create</a>
           <a href="#join" aria-current={mode === "join" ? "true" : undefined} className={ghost} onClick={() => { setMode("join"); setError(""); }}>Join</a>
         </div>
         {kickedMessage && <p role="alert" className="mb-[15px]">{kickedMessage}</p>}
@@ -114,12 +114,12 @@ export default function QuickStart() {
                 <span className="arcade-cursor" />
               </span>
             </span>
-            <input className={field} value={displayName} maxLength={20} autoComplete="nickname" required onChange={(event) => setDisplayName(event.target.value)} />
+            <input name="displayName" className={field} value={displayName} maxLength={20} autoComplete="nickname" required onChange={(event) => setDisplayName(event.target.value)} />
           </label>
           {mode === "join" && (
             <label className="arcade-label grid gap-[5px]">
               <span><span aria-hidden="true">$ </span>Room code</span>
-              <input className={field + " uppercase"} value={roomCode} maxLength={6} autoCapitalize="characters" spellCheck={false} required onChange={(event) => setRoomCode(event.target.value.toUpperCase())} />
+              <input name="roomCode" className={field + " uppercase"} value={roomCode} maxLength={6} autoCapitalize="characters" spellCheck={false} required onChange={(event) => setRoomCode(event.target.value.toUpperCase())} />
             </label>
           )}
           <button type="submit" className={primary + " arcade-submit"} disabled={!canSubmit}>{busy ? "Connecting…" : mode === "create" ? "Create room" : "Join room"}</button>

@@ -1,34 +1,101 @@
 "use client";
 
 import { useEffect } from "react";
+import { flushSync } from "react-dom";
+
+function sectionFor(hash: string) {
+  return hash ? document.getElementById(hash === "#join" || hash === "#play-now" ? "quick-start" : hash.slice(1)) : null;
+}
 
 export default function LandingMotion() {
   useEffect(() => {
-    const links = document.querySelectorAll<HTMLAnchorElement>(".arcade header nav a");
-    function selectLink() {
-      const hash = window.location.hash;
-      const active = hash === "#join" || !hash ? "#quick-start" : hash;
+    const shell = document.querySelector(".arcade-v3");
+    if (!shell) return;
+    const header = shell.querySelector(".arcade-header");
+    const links = Array.from(shell.querySelectorAll<HTMLAnchorElement>("header nav .arcade-nav"));
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const sections = [...new Set(links.filter((link) => link.pathname === location.pathname).map((link) => sectionFor(link.hash)))].filter((section) => section !== null);
+    let cancelScroll = () => {};
+
+    const activationEdge = () => Math.min(180, window.innerHeight - 1);
+
+    function selectSection() {
+      const edge = activationEdge() + 1;
+      const current = sections.findLast((section) => section.getBoundingClientRect().top <= edge);
       for (const link of links) {
-        if (link.hash === active) link.setAttribute("aria-current", "location");
+        if (current && link.pathname === location.pathname && link.hash === "#" + current.id) link.setAttribute("aria-current", "location");
         else link.removeAttribute("aria-current");
       }
     }
 
-    function closeMenu(event: MouseEvent) {
-      const link = (event.target as HTMLElement).closest(".arcade header details nav a");
-      link?.closest("details")?.removeAttribute("open");
+    function syncHeader() {
+      header?.classList.toggle("is-scrolled", window.scrollY > 20);
+      if (!("IntersectionObserver" in window)) selectSection();
     }
 
-    const header = document.querySelector(".arcade-header");
-    function syncHeader() { header?.classList.toggle("is-scrolled", window.scrollY > 20); }
+    function jump(hash: string, focusEntry?: string) {
+      const target = sectionFor(hash);
+      if (!target) return;
+      cancelScroll();
+      const mode = hash === "#join" ? "join" : target.id === "quick-start" ? "create" : undefined;
+      if (mode) flushSync(() => target.dispatchEvent(new CustomEvent("playuno:entry-mode", { detail: mode })));
+      const finish = () => {
+        cancelScroll();
+        if (mode && (focusEntry || mode === "join")) {
+          const input = target.querySelector<HTMLInputElement>(mode === "join" ? "[name=roomCode]" : "[name=displayName]");
+          (input ?? target).focus({ preventScroll: true });
+        } else {
+          target.focus({ preventScroll: true });
+        }
+        selectSection();
+      };
+      const startY = window.scrollY;
+      target.scrollIntoView({ block: "start", behavior: reduced.matches ? "instant" : "auto" });
+      if (reduced.matches) {
+        const frame = requestAnimationFrame(finish);
+        cancelScroll = () => cancelAnimationFrame(frame);
+        return;
+      }
+
+      let timer = 0;
+      function settle() {
+        window.clearTimeout(timer);
+        timer = window.setTimeout(finish, 115);
+      }
+      window.addEventListener("scroll", settle, { passive: true });
+      cancelScroll = () => {
+        window.removeEventListener("scroll", settle);
+        window.clearTimeout(timer);
+      };
+      // Start a fallback timer for short jumps and links to an already visible target.
+      timer = window.setTimeout(finish, startY === 0 && hash === "#top" ? 0 : 180);
+    }
+
+    function navigate(event: MouseEvent) {
+      const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[href]") : null;
+      if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      if (link.origin !== location.origin || link.pathname !== location.pathname || link.search !== location.search || !sectionFor(link.hash)) return;
+
+      event.preventDefault();
+      link.closest("details.arcade-mobile-nav")?.removeAttribute("open");
+      if (location.hash !== link.hash) history.pushState(null, "", link.hash);
+      jump(link.hash, link.dataset.entryFocus);
+    }
+
+    function followHash() {
+      if (location.hash) jump(location.hash, location.hash === "#play-now" ? "create" : undefined);
+      else selectSection();
+    }
+
     syncHeader();
+    selectSection();
     window.addEventListener("scroll", syncHeader, { passive: true });
-    selectLink();
-    window.addEventListener("hashchange", selectLink);
-    document.addEventListener("click", closeMenu);
+    window.addEventListener("hashchange", followHash);
+    shell.addEventListener("click", navigate as EventListener);
+    const initialFrame = requestAnimationFrame(followHash);
 
     let observer: IntersectionObserver | undefined;
-    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches && "IntersectionObserver" in window) {
+    if (!reduced.matches && "IntersectionObserver" in window) {
       observer = new IntersectionObserver((entries, activeObserver) => {
         for (const entry of entries) {
           if (!entry.isIntersecting) continue;
@@ -36,20 +103,35 @@ export default function LandingMotion() {
           activeObserver.unobserve(entry.target);
         }
       }, { threshold: 0.08 });
-      document.querySelectorAll("[data-arcade-reveal]").forEach((section) => observer?.observe(section));
+      shell.querySelectorAll("[data-arcade-reveal]").forEach((section) => observer?.observe(section));
     }
 
     const scenes = "IntersectionObserver" in window ? new IntersectionObserver((entries) => {
       for (const entry of entries) entry.target.classList.toggle("is-visible", entry.isIntersecting);
     }) : undefined;
-    document.querySelectorAll("[data-arcade-loop]").forEach((scene) => scenes?.observe(scene));
+    shell.querySelectorAll("[data-arcade-loop]").forEach((scene) => scenes?.observe(scene));
+
+    let active: IntersectionObserver | undefined;
+    function observeSections() {
+      if (!("IntersectionObserver" in window)) return;
+      active?.disconnect();
+      active = new IntersectionObserver(selectSection, { rootMargin: `0px 0px -${window.innerHeight - activationEdge()}px 0px` });
+      sections.forEach((section) => active?.observe(section));
+      selectSection();
+    }
+    observeSections();
+    window.addEventListener("resize", observeSections);
 
     return () => {
+      cancelAnimationFrame(initialFrame);
+      cancelScroll();
+      active?.disconnect();
+      window.removeEventListener("resize", observeSections);
       scenes?.disconnect();
-      window.removeEventListener("scroll", syncHeader);
       observer?.disconnect();
-      window.removeEventListener("hashchange", selectLink);
-      document.removeEventListener("click", closeMenu);
+      window.removeEventListener("scroll", syncHeader);
+      window.removeEventListener("hashchange", followHash);
+      shell.removeEventListener("click", navigate as EventListener);
     };
   }, []);
 

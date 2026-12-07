@@ -1,20 +1,11 @@
 import type { Metadata } from "next";
-import { Source_Code_Pro } from "next/font/google";
 import Image from "next/image";
 import Link from "next/link";
 import QuickStart from "./landing";
-import LandingMotion from "./landing-motion";
+import { LandingChrome, profile } from "./landing-chrome";
 import { ghost, primary } from "./landing-styles";
 import { CardFan, CatchScene, TableScene } from "./landing-scenes";
 import RulesDemo from "./landing-rules";
-import "./landing-design.css";
-
-const sourceCode = Source_Code_Pro({
-  subsets: ["latin"],
-  weight: ["400", "600", "700"],
-  display: "swap",
-  fallback: ["JetBrains Mono", "Fira Code", "IBM Plex Mono", "monospace"],
-});
 
 const title = "Play UNO Online With Friends for Free | PlayUNO";
 const description = "Play UNO online for free in private rooms for 2–8 players. Create a private room, share an invite link, and play on desktop or mobile without signing in.";
@@ -37,13 +28,6 @@ export const metadata: Metadata = {
   },
   twitter: { card: "summary_large_image", title, description, images: [socialImage] },
 };
-
-const nav = [
-  { href: "#quick-start", label: "Quick start" },
-  { href: "#how-it-works", label: "How it works" },
-  { href: "#house-rules", label: "House rules" },
-  { href: "#faq", label: "FAQ" },
-];
 
 const steps = [
   { title: "Make a room", description: "Enter a display name and create a private lobby." },
@@ -68,42 +52,18 @@ const faq = [
   ["How do I invite friends?", "Copy the invite link from your lobby, or share the room code so friends can join manually."],
 ];
 
-function Brand() {
-  return (
-    <a href="/" aria-label="PlayUNO home" className="inline-flex min-h-11 items-center py-[5px] focus-visible:outline-2 focus-visible:outline-offset-4">
-      <Image src={logo} alt="" width={1136} height={296} className="h-auto w-[128px]" />
-    </a>
-  );
-}
-
 const facts = ["Free", "No sign in", "2 to 8 players", "Works on phones", "Host rules", "Catch UNO"];
 
 export default function HomePage() {
   return (
-    <div className={sourceCode.className + " arcade arcade-v3"}>
-      <header className="arcade-header">
-        <div className="arcade-wrap arcade-bar">
-          <Brand />
-          <nav aria-label="Main navigation" className="arcade-desktop-nav">
-            {nav.map(({ href, label }) => <a className="arcade-nav arcade-label" key={href} href={href}>{label}</a>)}
-          </nav>
-          <a href="#quick-start" className={primary + " arcade-nav-cta"}>Play now</a>
-          <details className="arcade-mobile-nav">
-            <summary className={ghost + " cursor-pointer list-none"}>Menu</summary>
-            <nav aria-label="Mobile navigation">
-              {nav.map(({ href, label }) => <a className="arcade-nav arcade-label" key={href} href={href}>{label}</a>)}
-            </nav>
-          </details>
-        </div>
-      </header>
-
+    <LandingChrome home>
       <main>
         <section className="arcade-wrap arcade-hero" aria-labelledby="hero-title">
           <div className="arcade-hero-copy">
             <h1 id="hero-title" className="arcade-enter">Your <span>turn<i aria-hidden="true" className="arcade-cursor" /></span></h1>
             <p className="arcade-body arcade-enter [--enter-delay:100ms]">Play UNO online with friends in a private room.</p>
             <div className="arcade-actions arcade-enter [--enter-delay:200ms]">
-              <a href="#quick-start" className={primary}>Play now <span aria-hidden="true">↗</span></a>
+              <a href="#quick-start" data-entry-focus="create" className={primary}>Play now <span aria-hidden="true">↗</span></a>
               <a href="#join" className={ghost}>Join with a code</a>
             </div>
             <p className="arcade-label arcade-hero-facts arcade-enter [--enter-delay:300ms]">Free · No sign in · 2 to 8 players</p>
@@ -130,7 +90,7 @@ export default function HomePage() {
 
         <div className="arcade-wrap arcade-section"><QuickStart /></div>
 
-        <section id="how-it-works" className="arcade-band arcade-carbon" aria-labelledby="steps-heading">
+        <section tabIndex={-1} id="how-it-works" className="arcade-band arcade-carbon" aria-labelledby="steps-heading">
           <div className="arcade-wrap arcade-section" data-arcade-reveal>
             <p className="arcade-kicker">02 / How it works</p>
             <h2 id="steps-heading" className="arcade-heading">How it <span>works</span></h2>
@@ -160,7 +120,7 @@ export default function HomePage() {
           </div>
         </section>
 
-        <section id="house-rules" className="arcade-band" aria-labelledby="rules-heading">
+        <section tabIndex={-1} id="house-rules" className="arcade-band" aria-labelledby="rules-heading">
           <div className="arcade-wrap arcade-section" data-arcade-reveal>
             <p className="arcade-kicker">04 / Customize</p>
             <h2 id="rules-heading" className="arcade-heading">House <span>rules</span></h2>
@@ -184,12 +144,12 @@ export default function HomePage() {
           <CatchScene />
         </section>
 
-        <section id="faq" className="arcade-band" aria-labelledby="faq-heading">
+        <section tabIndex={-1} id="faq" className="arcade-band" aria-labelledby="faq-heading">
           <div className="arcade-wrap arcade-section arcade-split arcade-faq" data-arcade-reveal>
             <div>
               <p className="arcade-kicker">06 / FAQ</p>
               <h2 id="faq-heading" className="arcade-heading">Common <span>questions</span></h2>
-              <p className="arcade-body">Still have a question? <a href="https://github.com/Tushar-Khandelwal-2004" className="underline underline-offset-4">Contact me on GitHub</a>.</p>
+              <p className="arcade-body">Still have a question? <a href={profile.github} className="underline underline-offset-4">Contact me on GitHub</a>.</p>
             </div>
             <div>
               {faq.map(([question, answer], index) => (
@@ -207,25 +167,12 @@ export default function HomePage() {
             <div className="arcade-glow" aria-hidden="true" />
             <p className="arcade-kicker">07 / Play</p>
             <h2 id="final-heading" className="arcade-heading">Ready to <span>deal</span>?</h2>
-            <a href="#quick-start" className={primary}>Play now <span aria-hidden="true">↗</span></a>
+            <a href="#quick-start" data-entry-focus="create" className={primary}>Play now <span aria-hidden="true">↗</span></a>
             <CardFan />
           </div>
         </section>
       </main>
 
-      <footer className="arcade-band">
-        <div className="arcade-wrap arcade-footer">
-          <div><Brand /><p>Play UNO online with friends.</p></div>
-          <nav aria-label="Footer navigation">
-            {nav.map(({ href, label }) => <a className="arcade-nav arcade-label" key={href} href={href}>{label}</a>)}
-          </nav>
-          <div>
-            <a href="https://github.com/Tushar-Khandelwal-2004" className="arcade-nav arcade-label">Contact on GitHub</a>
-            <p>Not affiliated with Mattel. © 2026 PlayUNO.</p>
-          </div>
-        </div>
-      </footer>
-      <LandingMotion />
-    </div>
+    </LandingChrome>
   );
 }
