@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { connectRealtime, getRealtimeCredential, type RealtimeSocket } from "./realtime-client";
-import { field, ghost, panel } from "./landing-styles";
+import { field, ghost, panel, primary } from "./landing-styles";
 import { useRouter } from "next/navigation";
 import { roomCodeSchema, type PublicRoom } from "@uno/protocol";
 
@@ -85,20 +85,22 @@ export default function QuickStart() {
   const canSubmit = displayName.trim().length > 0 && !busy && (mode === "create" || roomCode.trim().length === 6);
 
   return (
-    <section aria-labelledby="quick-heading" className="relative scroll-mt-5" id="quick-start">
+    <section aria-labelledby="quick-heading" className="arcade-split arcade-quick relative" id="quick-start">
       <span id="join" className="absolute top-0 scroll-mt-5" aria-hidden="true" />
-      <h2 id="quick-heading" ref={title} tabIndex={-1} className="arcade-heading mb-5 focus-visible:outline-2 focus-visible:outline-offset-4">
-        Quick <span>start</span>
-      </h2>
-      <div className={panel + " bg-[#29292a]"}>
+      <div>
+        <p className="arcade-kicker">01 / Get in the game</p>
+        <h2 id="quick-heading" ref={title} tabIndex={-1} className="arcade-heading focus-visible:outline-2 focus-visible:outline-offset-4">Quick <span>start</span></h2>
+        <p className="arcade-body">Create a private lobby or join your friends with a room code.</p>
+      </div>
+      <div className={panel + " arcade-terminal"}>
         <div aria-hidden="true" className="mb-5 flex gap-[5px] border-b border-[#333] pb-[15px]">
           <span className="size-[10px] rounded-full border border-white" />
           <span className="size-[10px] rounded-full border border-white" />
           <span className="size-[10px] rounded-full border border-white" />
         </div>
         <div className="mb-5 flex flex-wrap gap-[10px]">
-          <a href="#quick-start" aria-current={mode === "create" ? "true" : undefined} className={ghost} onClick={() => { setMode("create"); setError(""); }}>$ Create room</a>
-          <a href="#join" aria-current={mode === "join" ? "true" : undefined} className={ghost} onClick={() => { setMode("join"); setError(""); }}>$ Join with code</a>
+          <a href="#quick-start" aria-current={mode === "create" ? "true" : undefined} className={ghost} onClick={() => { setMode("create"); setError(""); }}>Create</a>
+          <a href="#join" aria-current={mode === "join" ? "true" : undefined} className={ghost} onClick={() => { setMode("join"); setError(""); }}>Join</a>
         </div>
         {kickedMessage && <p role="alert" className="mb-[15px]">{kickedMessage}</p>}
         <form className="grid max-w-xl gap-[15px]" onSubmit={(event) => { event.preventDefault(); if (canSubmit) submit(); }}>
@@ -120,7 +122,7 @@ export default function QuickStart() {
               <input className={field + " uppercase"} value={roomCode} maxLength={6} autoCapitalize="characters" spellCheck={false} required onChange={(event) => setRoomCode(event.target.value.toUpperCase())} />
             </label>
           )}
-          <button type="submit" className={ghost + " justify-self-start disabled:opacity-70"} disabled={!canSubmit}>{busy ? "Connecting…" : mode === "create" ? "Create room" : "Join room"}</button>
+          <button type="submit" className={primary + " arcade-submit"} disabled={!canSubmit}>{busy ? "Connecting…" : mode === "create" ? "Create room" : "Join room"}</button>
           {error && <p role="alert">{error}</p>}
           <output aria-live="polite" className={createdCode ? "text-3xl font-bold tracking-[.1em]" : "sr-only"}>{createdCode && `Room code: ${createdCode}`}</output>
         </form>

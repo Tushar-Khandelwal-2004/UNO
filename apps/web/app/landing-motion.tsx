@@ -19,6 +19,10 @@ export default function LandingMotion() {
       link?.closest("details")?.removeAttribute("open");
     }
 
+    const header = document.querySelector(".arcade-header");
+    function syncHeader() { header?.classList.toggle("is-scrolled", window.scrollY > 20); }
+    syncHeader();
+    window.addEventListener("scroll", syncHeader, { passive: true });
     selectLink();
     window.addEventListener("hashchange", selectLink);
     document.addEventListener("click", closeMenu);
@@ -35,7 +39,14 @@ export default function LandingMotion() {
       document.querySelectorAll("[data-arcade-reveal]").forEach((section) => observer?.observe(section));
     }
 
+    const scenes = "IntersectionObserver" in window ? new IntersectionObserver((entries) => {
+      for (const entry of entries) entry.target.classList.toggle("is-visible", entry.isIntersecting);
+    }) : undefined;
+    document.querySelectorAll("[data-arcade-loop]").forEach((scene) => scenes?.observe(scene));
+
     return () => {
+      scenes?.disconnect();
+      window.removeEventListener("scroll", syncHeader);
       observer?.disconnect();
       window.removeEventListener("hashchange", selectLink);
       document.removeEventListener("click", closeMenu);

@@ -4,7 +4,10 @@ import Image from "next/image";
 import Link from "next/link";
 import QuickStart from "./landing";
 import LandingMotion from "./landing-motion";
-import { ghost, panel, primary } from "./landing-styles";
+import { ghost, primary } from "./landing-styles";
+import { CardFan, CatchScene, TableScene } from "./landing-scenes";
+import RulesDemo from "./landing-rules";
+import "./landing-design.css";
 
 const sourceCode = Source_Code_Pro({
   subsets: ["latin"],
@@ -73,137 +76,155 @@ function Brand() {
   );
 }
 
+const facts = ["Free", "No sign in", "2 to 8 players", "Works on phones", "Host rules", "Catch UNO"];
+
 export default function HomePage() {
   return (
-    <div className={sourceCode.className + " arcade min-h-dvh overflow-x-clip bg-black text-white"}>
-      <div className="mx-auto max-w-[1200px] px-[15px] sm:px-[30px]">
-        <header className="relative z-10 mt-[15px] flex min-h-[60px] items-center justify-between rounded-[15px] border border-white px-[15px] sm:px-5">
+    <div className={sourceCode.className + " arcade arcade-v3"}>
+      <header className="arcade-header">
+        <div className="arcade-wrap arcade-bar">
           <Brand />
-          <nav aria-label="Main navigation" className="hidden items-center gap-5 md:flex">
+          <nav aria-label="Main navigation" className="arcade-desktop-nav">
             {nav.map(({ href, label }) => <a className="arcade-nav arcade-label" key={href} href={href}>{label}</a>)}
           </nav>
-          <details className="md:hidden">
+          <a href="#quick-start" className={primary + " arcade-nav-cta"}>Play now</a>
+          <details className="arcade-mobile-nav">
             <summary className={ghost + " cursor-pointer list-none"}>Menu</summary>
-            <nav aria-label="Mobile navigation" className="absolute inset-x-0 top-full mt-[5px] grid rounded-[15px] border border-white bg-black px-[15px] py-[5px]">
+            <nav aria-label="Mobile navigation">
               {nav.map(({ href, label }) => <a className="arcade-nav arcade-label" key={href} href={href}>{label}</a>)}
             </nav>
           </details>
-        </header>
+        </div>
+      </header>
 
-        <main className="pb-[50px] lg:pb-[100px]">
-          <section aria-labelledby="hero-title" className="grid items-center gap-[30px] py-[50px] [@media(max-height:430px)]:pt-5 md:grid-cols-2 lg:gap-[50px] lg:py-[100px]">
-            <div className="grid justify-items-start gap-[15px]">
-              <h1 id="hero-title" className="arcade-heading arcade-enter">Your <span>turn</span><i aria-hidden="true" className="arcade-cursor" /></h1>
-              <p className="arcade-enter max-w-[42ch] [--enter-delay:100ms]">Play UNO online with friends in a private room.</p>
-              <div className="arcade-enter flex flex-wrap gap-[10px] [--enter-delay:200ms]">
-                <a href="#quick-start" className={primary}>Play now</a>
-                <a href="#join" className={ghost}>Join with a code</a>
-              </div>
-              <p className="arcade-enter text-xs [--enter-delay:300ms]">Free · No sign in · 2 to 8 players</p>
+      <main>
+        <section className="arcade-wrap arcade-hero" aria-labelledby="hero-title">
+          <div className="arcade-hero-copy">
+            <h1 id="hero-title" className="arcade-enter">Your <span>turn<i aria-hidden="true" className="arcade-cursor" /></span></h1>
+            <p className="arcade-body arcade-enter [--enter-delay:100ms]">Play UNO online with friends in a private room.</p>
+            <div className="arcade-actions arcade-enter [--enter-delay:200ms]">
+              <a href="#quick-start" className={primary}>Play now <span aria-hidden="true">↗</span></a>
+              <a href="#join" className={ghost}>Join with a code</a>
             </div>
-            <figure className="relative isolate mx-auto w-full max-w-[300px] sm:max-w-[325px]">
-              <div aria-hidden="true" className="arcade-glow absolute inset-[14%] -z-10 rounded-full" />
-              <div className="rounded-[40px] border border-white bg-black p-[10px]">
-                <Image src={screenshot} width={540} height={720} alt="PlayUNO game table showing the draw pile, discard pile, and a player’s hand" preload className="h-auto w-full rounded-[30px] border border-white" />
-              </div>
-            </figure>
-          </section>
-
-          <div className="grid gap-[50px] lg:gap-[100px]">
-            <QuickStart />
-
-            <section id="how-it-works" aria-labelledby="steps-heading" data-arcade-reveal className="scroll-mt-5">
-              <h2 id="steps-heading" className="arcade-heading mb-5">How it <span>works</span></h2>
-              <ol className="grid gap-[15px] md:grid-cols-3">
-                {steps.map(({ title, description }, index) => (
-                  <li key={title} className={panel}>
-                    <span className="arcade-label" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
-                    <h3 className="arcade-label mt-[15px]">{title}</h3>
-                    <p className="arcade-body mt-[5px]">{description}</p>
-                  </li>
-                ))}
-              </ol>
-            </section>
-
-            <section aria-labelledby="table-heading" data-arcade-reveal className="grid items-center gap-[30px] md:grid-cols-2 lg:gap-[50px]">
-              <div className="arcade-stack relative order-2 grid min-h-[250px] place-items-center overflow-hidden rounded-[15px] border border-white bg-[#29292a] md:order-first" aria-hidden="true">
-                {[
-                  { face: "#258be8", offset: "-60px", angle: "-17deg", value: "2" },
-                  { face: "#0bb96c", offset: "-22px", angle: "-6deg", value: "5" },
-                  { face: "#ffdb34", offset: "20px", angle: "6deg", value: "9" },
-                  { face: "#f13a43", offset: "60px", angle: "17deg", value: "7" },
-                ].map(({ face, offset, angle, value }, index) => (
-                  <div className="arcade-card absolute w-[90px] sm:w-[105px]" key={value} style={{ "--card-x": offset, "--card-angle": angle, "--card-delay": `${index * 220}ms` } as React.CSSProperties}>
-                    <svg viewBox="0 0 100 145" className="block w-full">
-                      <rect x="1" y="1" width="98" height="143" rx="14" fill={face} stroke="white" strokeWidth="2" />
-                      <rect x="21" y="36" width="58" height="73" rx="15" fill="#0c1014" transform="rotate(12 50 72)" />
-                      <text x="50" y="88" textAnchor="middle" fill="white" fontWeight="700" fontSize="48">{value}</text>
-                      <text x="10" y="22" fill="#0c1014" fontWeight="700" fontSize="15">{value}</text>
-                      <text x="10" y="22" fill="#0c1014" fontWeight="700" fontSize="15" transform="rotate(180 50 72.5)">{value}</text>
-                    </svg>
-                  </div>
-                ))}
-              </div>
-              <div>
-                <h2 id="table-heading" className="arcade-heading">The table in <span>action</span></h2>
-                <p className="arcade-body mt-[15px]">Drag a playable card onto the discard pile with your mouse or finger. Cards you can’t play stay locked.</p>
-                <p className="arcade-body mt-[10px]">Match the top card by color, number, or symbol, or play a Wild when allowed. Draw if you can’t play. Empty your hand first to win.</p>
-                <Link href="/how-to-play" className="arcade-nav arcade-label mt-[10px]">Read the game guide</Link>
-              </div>
-            </section>
-
-            <section id="house-rules" aria-labelledby="rules-heading" data-arcade-reveal className="scroll-mt-5">
-              <h2 id="rules-heading" className="arcade-heading">House <span>rules</span></h2>
-              <p className="arcade-body mt-[10px]">As host, you can adjust these settings before you start a match.</p>
-              <dl className="mt-5 grid gap-[15px] md:grid-cols-2">
-                {rules.map(({ title, description, label }) => (
-                  <div className={panel} key={title}>
-                    <dt>
-                      <span className="block text-xs">{label}</span>
-                      <span className="arcade-label mt-[10px] block">{title}</span>
-                    </dt>
-                    <dd className="arcade-body mt-[5px]">{description}</dd>
-                  </div>
-                ))}
-              </dl>
-            </section>
-
-            <section aria-labelledby="catch-heading" data-arcade-reveal className="grid items-center gap-[25px] md:grid-cols-2">
-              <div>
-                <h2 id="catch-heading" className="arcade-heading">Catch <span>UNO</span></h2>
-                <p className="arcade-body mt-[15px]">Call UNO before you play down to one card. If you forget, another player can tap Catch UNO to make you draw the room’s penalty.</p>
-              </div>
-              <div className={panel + " bg-[#29292a]"} aria-hidden="true">
-                <p className="arcade-label">$ Player forgot to call UNO</p>
-                <span className={ghost + " mt-[15px]"}>Catch UNO</span>
-              </div>
-            </section>
-
-            <section id="faq" aria-labelledby="faq-heading" data-arcade-reveal className="scroll-mt-5">
-              <h2 id="faq-heading" className="arcade-heading mb-5">Common <span>questions</span></h2>
-              <div className="grid gap-[10px]">
-                {faq.map(([question, answer]) => (
-                  <details className="rounded-[15px] border border-white px-5 sm:px-[30px]" key={question}>
-                    <summary className="arcade-label min-h-11 cursor-pointer py-[15px]">{question}</summary>
-                    <p className="arcade-body pb-5">{answer}</p>
-                  </details>
-                ))}
-              </div>
-            </section>
-
-            <section aria-labelledby="final-heading" data-arcade-reveal className="grid justify-items-center gap-5 border-t border-white pt-[50px] text-center">
-              <h2 id="final-heading" className="arcade-heading">Ready to <span>deal</span>?</h2>
-              <a href="#quick-start" className={primary}>Play now</a>
-            </section>
+            <p className="arcade-label arcade-hero-facts arcade-enter [--enter-delay:300ms]">Free · No sign in · 2 to 8 players</p>
           </div>
-        </main>
+          <figure className="arcade-devices arcade-enter [--enter-delay:300ms]">
+            <div aria-hidden="true" className="arcade-glow" />
+            <div className="arcade-monitor">
+              <div className="arcade-dots" aria-hidden="true"><i /><i /><i /></div>
+              <Image src="/brand/game-desktop.webp" width={2880} height={1800} sizes="(max-width: 767px) 1px, (max-width: 1200px) 50vw, 620px" alt="Three-player desktop match with highlighted playable cards" />
+            </div>
+            <div className="arcade-phone">
+              <Image src="/brand/game-phone.webp" width={780} height={1688} sizes="(max-width: 767px) 144px, 150px" alt="PlayUNO on a phone with an opponent’s message and the discard pile visible" priority />
+            </div>
+            <div className="arcade-float arcade-float-time arcade-label" aria-hidden="true">◷ 24s</div>
+            <div className="arcade-float arcade-float-message arcade-label" aria-hidden="true">Hurry up</div>
+            <div className="arcade-float arcade-float-uno arcade-label" aria-hidden="true">UNO</div>
+            <div className="arcade-float arcade-float-penalty arcade-label" aria-hidden="true">+4</div>
+          </figure>
+        </section>
 
-        <footer className="flex flex-wrap items-center justify-between gap-[15px] border-t border-white py-[25px]">
-          <Brand />
-          <p className="text-xs">Not affiliated with Mattel. © 2026 PlayUNO.</p>
-          <a href="https://github.com/Tushar-Khandelwal-2004" className="arcade-nav arcade-label">Contact on GitHub</a>
-        </footer>
-      </div>
+        <div className="arcade-ticker arcade-label">
+          <div className="arcade-ticker-track">{[false, true].map((duplicate) => <div key={String(duplicate)} aria-hidden={duplicate || undefined}>{facts.map((fact) => <span key={fact}>{fact}</span>)}</div>)}</div>
+        </div>
+
+        <div className="arcade-wrap arcade-section"><QuickStart /></div>
+
+        <section id="how-it-works" className="arcade-band arcade-carbon" aria-labelledby="steps-heading">
+          <div className="arcade-wrap arcade-section" data-arcade-reveal>
+            <p className="arcade-kicker">02 / How it works</p>
+            <h2 id="steps-heading" className="arcade-heading">How it <span>works</span></h2>
+            <ol className="arcade-steps">
+              {steps.map(({ title, description }, index) => (
+                <li key={title}>
+                  <span className="arcade-numeral" aria-hidden="true">0{index + 1}</span>
+                  <div className="arcade-step-art" aria-hidden="true">
+                    {index === 2 ? <CardFan /> : <span className="arcade-chip">{index === 0 ? "$ create room" : "K7M4Q2 ▢"}</span>}
+                  </div>
+                  <h3 className="arcade-label">{title}</h3>
+                  <p className="arcade-body">{description}</p>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
+
+        <section className="arcade-wrap arcade-section arcade-split" aria-labelledby="table-heading" data-arcade-reveal>
+          <TableScene />
+          <div>
+            <p className="arcade-kicker">03 / The table</p>
+            <h2 id="table-heading" className="arcade-heading">The table in <span>action</span></h2>
+            <p className="arcade-body">Drag a playable card onto the discard pile with your mouse or finger. Cards you can’t play stay locked.</p>
+            <p className="arcade-body">Match the top card by color, number, or symbol, or play a Wild when allowed. Draw if you can’t play. Empty your hand first to win.</p>
+            <Link href="/how-to-play" className="arcade-nav arcade-label">Read the game guide <span aria-hidden="true">↗</span></Link>
+          </div>
+        </section>
+
+        <section id="house-rules" className="arcade-band" aria-labelledby="rules-heading">
+          <div className="arcade-wrap arcade-section" data-arcade-reveal>
+            <p className="arcade-kicker">04 / Customize</p>
+            <h2 id="rules-heading" className="arcade-heading">House <span>rules</span></h2>
+            <p className="arcade-body">As host, you can adjust these settings before you start a match.</p>
+            <div className="arcade-bento">
+              <RulesDemo rules={rules} />
+              <aside className="arcade-rule-notes">
+                <div><b className="arcade-label">Hand swap</b><p className="arcade-body">{rules[4]!.description}</p></div>
+                <div><b className="arcade-label">Draw penalty</b><p className="arcade-body">{rules[2]!.description}</p></div>
+              </aside>
+            </div>
+          </div>
+        </section>
+
+        <section className="arcade-wrap arcade-section arcade-split" aria-labelledby="catch-heading" data-arcade-reveal>
+          <div>
+            <p className="arcade-kicker">05 / Watch the table</p>
+            <h2 id="catch-heading" className="arcade-heading">Catch <span>UNO</span></h2>
+            <p className="arcade-body">Call UNO before you play down to one card. If you forget, another player can tap Catch UNO to make you draw the room’s penalty.</p>
+          </div>
+          <CatchScene />
+        </section>
+
+        <section id="faq" className="arcade-band" aria-labelledby="faq-heading">
+          <div className="arcade-wrap arcade-section arcade-split arcade-faq" data-arcade-reveal>
+            <div>
+              <p className="arcade-kicker">06 / FAQ</p>
+              <h2 id="faq-heading" className="arcade-heading">Common <span>questions</span></h2>
+              <p className="arcade-body">Still have a question? <a href="https://github.com/Tushar-Khandelwal-2004" className="underline underline-offset-4">Contact me on GitHub</a>.</p>
+            </div>
+            <div>
+              {faq.map(([question, answer], index) => (
+                <details key={question} open={index === 0}>
+                  <summary className="arcade-label">{question}<span aria-hidden="true">+</span></summary>
+                  <p className="arcade-body">{answer}</p>
+                </details>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section className="arcade-wrap arcade-section" aria-labelledby="final-heading">
+          <div className="arcade-final" data-arcade-reveal>
+            <div className="arcade-glow" aria-hidden="true" />
+            <p className="arcade-kicker">07 / Play</p>
+            <h2 id="final-heading" className="arcade-heading">Ready to <span>deal</span>?</h2>
+            <a href="#quick-start" className={primary}>Play now <span aria-hidden="true">↗</span></a>
+            <CardFan />
+          </div>
+        </section>
+      </main>
+
+      <footer className="arcade-band">
+        <div className="arcade-wrap arcade-footer">
+          <div><Brand /><p>Play UNO online with friends.</p></div>
+          <nav aria-label="Footer navigation">
+            {nav.map(({ href, label }) => <a className="arcade-nav arcade-label" key={href} href={href}>{label}</a>)}
+          </nav>
+          <div>
+            <a href="https://github.com/Tushar-Khandelwal-2004" className="arcade-nav arcade-label">Contact on GitHub</a>
+            <p>Not affiliated with Mattel. © 2026 PlayUNO.</p>
+          </div>
+        </div>
+      </footer>
       <LandingMotion />
     </div>
   );
