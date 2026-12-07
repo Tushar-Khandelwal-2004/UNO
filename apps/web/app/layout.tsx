@@ -13,7 +13,7 @@ export const metadata: Metadata = {
   title: "UNO Rooms",
   description: "Play UNO with friends using a room code.",
   icons: {
-    icon: { url: "/brand/favicon.svg", type: "image/svg+xml", sizes: "any" },
+    icon: { url: "/brand/favicon.png", type: "image/png", sizes: "64x64" },
   },
 };
 
