@@ -395,7 +395,6 @@ html:has(.arcade-v3) { scroll-behavior: smooth; }
 .arcade-site-footer a:hover { color: #f7c948; text-decoration: underline; text-underline-offset: 4px; }
 .arcade-site-footer .arcade-nav { border-bottom-color: transparent; }
 .arcade-footer-bottom { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; padding-block: 8px; border-top: 1px solid white; }
-.arcade-footer-bottom a:last-child { margin-left: auto; }
 
 .arcade-legal { width: min(calc(100% - 32px), 70ch); margin: 0 auto; padding-block: clamp(48px, 8vw, 112px); }
 .arcade-v3 .arcade-legal .arcade-heading { overflow-wrap: normal; }
@@ -415,5 +414,4 @@ html:has(.arcade-v3) { scroll-behavior: smooth; }
 @media (max-width: 599px) {
   .arcade-footer-grid { grid-template-columns: 1fr; gap: 24px; }
   .arcade-footer-bottom { column-gap: 16px; }
-  .arcade-footer-bottom a:last-child { margin-left: 0; }
 }

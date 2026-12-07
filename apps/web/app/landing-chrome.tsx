@@ -90,7 +90,12 @@ function Footer({ prefix }: { prefix: string }) {
       <div className="arcade-wrap arcade-footer-bottom">
         <p>© 2026 PlayUNO</p>
         <a className="arcade-nav" href={profile.github} {...external}>Built by Tushar</a>
-        <a className="arcade-nav arcade-label" href="#top">Back to top</a>
+        <div className="flex items-center gap-4 min-[600px]:ml-auto">
+          <a href="https://buymeacoffee.com/tushar_khandelwal" className="rounded-md focus-visible:outline-2 focus-visible:outline-offset-4" {...external}>
+            <Image src="/brand/buy-me-a-coffee.png" alt="Buy Me a Coffee" width={545} height={153} className="h-11 w-auto" unoptimized />
+          </a>
+          <a className="arcade-nav arcade-label whitespace-nowrap" href="#top">Back to top</a>
+        </div>
       </div>
     </footer>
   );
