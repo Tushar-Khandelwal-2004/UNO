@@ -34,32 +34,6 @@
     repeating-linear-gradient(115deg, rgb(255 255 255 / 2%) 0 1px, transparent 1px 5px),
     radial-gradient(circle at 50% 50%, #35454b, #27343a 64%, #1c292e);
   --background-image-card-stripes: repeating-linear-gradient(135deg, rgb(255 255 255 / 10%) 0 3px, transparent 3px 7px);
-  --background-image-landing-table: radial-gradient(ellipse at 50% 36%, #282b2e, #17191b 52%, #111314 84%);
-}
-
-@keyframes landing-rise {
-  from { opacity: 0; transform: translateY(14px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-@keyframes landing-card-in {
-  from { opacity: 0; transform: translateY(55%); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-@keyframes landing-card-drift {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-4px); }
-}
-
-@keyframes landing-pulse {
-  0% { opacity: .52; transform: scale(1); }
-  26%, 100% { opacity: 0; transform: scale(1.17, 1.35); }
-}
-
-@keyframes landing-form-in {
-  from { opacity: 0; grid-template-rows: .88fr; }
-  to { opacity: 1; grid-template-rows: 1fr; }
 }
 
 @keyframes legal-pulse {
@@ -81,4 +55,76 @@
 @keyframes bubble-pop {
   from { opacity: 0; transform: translateY(4px) scale(.9); }
   to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+body:has(.arcade) { overflow: visible; }
+
+@layer components {
+  .arcade { font-variant-numeric: slashed-zero; }
+  .arcade-heading {
+    font-size: clamp(32px, 5vw, 56px);
+    font-weight: 700;
+    letter-spacing: .1em;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+    text-transform: uppercase;
+  }
+  .arcade-heading span { color: #f7c948; }
+  .arcade-body { color: rgb(255 255 255 / 80%); line-height: 1.8; }
+  .arcade-label { font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+  .arcade-nav {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    border-bottom: 1px solid transparent;
+  }
+  .arcade-nav:is(:hover, :focus-visible, [aria-current="location"]) { border-bottom-color: #f7c948; }
+  .arcade a:focus-visible, .arcade summary:focus-visible { outline: 2px solid white; outline-offset: 3px; }
+  .arcade-glow { background: linear-gradient(145deg, #f7c948, #f13a43); filter: blur(42px); opacity: .65; }
+  .arcade-cursor {
+    display: inline-block;
+    width: .5em;
+    height: .75em;
+    margin-inline-start: .2em;
+    background: #f7c948;
+  }
+  .arcade-primary { position: relative; isolation: isolate; }
+  .arcade-card { transform: translateX(var(--card-x)) rotate(var(--card-angle)); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .arcade-enter { animation: arcade-enter 700ms var(--enter-delay, 0ms) cubic-bezier(.2, .75, .25, 1) both; }
+  .arcade-reveal { animation: arcade-enter 650ms cubic-bezier(.2, .75, .25, 1) both; }
+  .arcade-cursor { animation: arcade-blink 1.35s steps(1, end) infinite; }
+  .arcade-prompt-letter { animation: arcade-appear 1ms calc(var(--letter) * 26ms) both; }
+  .arcade-nav { transition: border-color 200ms ease-out; }
+  .arcade-primary { transition: transform 180ms ease-out; }
+  .arcade-primary:hover { transform: translateY(-2px); }
+  .arcade-primary::after {
+    position: absolute;
+    inset: 0;
+    border: 1px solid #f7c948;
+    border-radius: inherit;
+    content: "";
+    pointer-events: none;
+    animation: arcade-pulse 5s 1.4s ease-out infinite both;
+  }
+  .arcade-card { transition: transform 300ms ease-out; }
+  .arcade-card svg { animation: arcade-drift 4.8s var(--card-delay) ease-in-out infinite; }
+  .arcade-stack:is(:hover, :active) .arcade-card { transform: translateX(calc(var(--card-x) * 1.13)) rotate(calc(var(--card-angle) * 1.12)); }
+}
+
+@keyframes arcade-enter {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes arcade-appear {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes arcade-blink { 55% { opacity: 0; } }
+@keyframes arcade-drift { 50% { transform: translateY(-4px); } }
+@keyframes arcade-pulse {
+  0% { opacity: .55; transform: scale(1); }
+  25%, 100% { opacity: 0; transform: scale(1.12, 1.25); }
 }
