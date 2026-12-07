@@ -393,6 +393,7 @@ html:has(.arcade-v3) { scroll-behavior: smooth; }
 .arcade-footer-links p { margin-top: 6px; }
 .arcade-footer-links p a { text-decoration: underline; text-underline-offset: 3px; }
 .arcade-site-footer a:hover { color: #f7c948; text-decoration: underline; text-underline-offset: 4px; }
+.arcade-site-footer .arcade-nav { border-bottom-color: transparent; }
 .arcade-footer-bottom { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; padding-block: 8px; border-top: 1px solid white; }
 .arcade-footer-bottom a:last-child { margin-left: auto; }
 
