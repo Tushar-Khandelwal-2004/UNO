@@ -1,0 +1,22 @@
+name: Feature request
+description: Suggest an improvement to PlayUNO.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What is your idea?
+    validations:
+      required: true
+  - type: textarea
+    id: audience
+    attributes:
+      label: Who would it help?
+    validations:
+      required: true
