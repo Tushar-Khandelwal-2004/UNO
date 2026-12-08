@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { flushSync } from "react-dom";
+import LocomotiveScroll from "locomotive-scroll";
 
 function sectionFor(hash: string) {
   return hash ? document.getElementById(hash === "#join" || hash === "#play-now" ? "quick-start" : hash.slice(1)) : null;
@@ -15,7 +16,16 @@ export default function LandingMotion() {
     const links = Array.from(shell.querySelectorAll<HTMLAnchorElement>("header nav .arcade-nav"));
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
     const sections = [...new Set(links.filter((link) => link.pathname === location.pathname).map((link) => sectionFor(link.hash)))].filter((section) => section !== null);
-    let cancelScroll = () => {};
+    let scroller: LocomotiveScroll | undefined;
+    function syncMotionPreference() {
+      scroller?.destroy();
+      scroller = reduced.matches ? undefined : new LocomotiveScroll({
+        lenisOptions: { lerp: 0.12, syncTouch: false },
+      });
+    }
+    syncMotionPreference();
+    reduced.addEventListener("change", syncMotionPreference);
+    let scrollRequest = 0;
 
     const activationEdge = () => Math.min(180, window.innerHeight - 1);
 
@@ -36,11 +46,11 @@ export default function LandingMotion() {
     function jump(hash: string, focusEntry?: string) {
       const target = sectionFor(hash);
       if (!target) return;
-      cancelScroll();
+      const request = ++scrollRequest;
       const mode = hash === "#join" ? "join" : target.id === "quick-start" ? "create" : undefined;
       if (mode) flushSync(() => target.dispatchEvent(new CustomEvent("playuno:entry-mode", { detail: mode })));
       const finish = () => {
-        cancelScroll();
+        if (request !== scrollRequest) return;
         if (mode && (focusEntry || mode === "join")) {
           const input = target.querySelector<HTMLInputElement>(mode === "join" ? "[name=roomCode]" : "[name=displayName]");
           (input ?? target).focus({ preventScroll: true });
@@ -49,26 +59,11 @@ export default function LandingMotion() {
         }
         selectSection();
       };
-      const startY = window.scrollY;
-      target.scrollIntoView({ block: "start", behavior: reduced.matches ? "instant" : "auto" });
-      if (reduced.matches) {
-        const frame = requestAnimationFrame(finish);
-        cancelScroll = () => cancelAnimationFrame(frame);
-        return;
+      if (scroller) scroller.scrollTo(target, { onComplete: finish });
+      else {
+        target.scrollIntoView({ block: "start", behavior: "instant" });
+        finish();
       }
-
-      let timer = 0;
-      function settle() {
-        window.clearTimeout(timer);
-        timer = window.setTimeout(finish, 115);
-      }
-      window.addEventListener("scroll", settle, { passive: true });
-      cancelScroll = () => {
-        window.removeEventListener("scroll", settle);
-        window.clearTimeout(timer);
-      };
-      // Start a fallback timer for short jumps and links to an already visible target.
-      timer = window.setTimeout(finish, startY === 0 && hash === "#top" ? 0 : 180);
     }
 
     function navigate(event: MouseEvent) {
@@ -124,7 +119,9 @@ export default function LandingMotion() {
 
     return () => {
       cancelAnimationFrame(initialFrame);
-      cancelScroll();
+      scrollRequest += 1;
+      reduced.removeEventListener("change", syncMotionPreference);
+      scroller?.destroy();
       active?.disconnect();
       window.removeEventListener("resize", observeSections);
       scenes?.disconnect();
