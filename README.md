@@ -71,3 +71,11 @@ Tests cover game rules, room settings, real-time behavior, and table layout. The
 [playuno.xyz](https://playuno.xyz) runs on Cloudflare Workers. OpenNext packages the Next.js frontend, while a separate Worker handles WebSocket connections and uses Durable Objects to store room state and track online presence.
 
 The [GitHub Actions workflow](.github/workflows/cloudflare.yml) runs tests, type checks, and a Cloudflare build on pull requests to `main`. On pushes to `main`, it deploys the realtime Worker first, checks its health and presence endpoints, then deploys and verifies the frontend.
+
+## Contributing
+
+See the [contributing guide](CONTRIBUTING.md) and [code of conduct](CODE_OF_CONDUCT.md).
+
+## License
+
+The project is licensed under the [MIT License](LICENSE).
