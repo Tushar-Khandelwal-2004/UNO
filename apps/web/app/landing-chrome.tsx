@@ -15,6 +15,7 @@ const sourceCode = Source_Code_Pro({
 export const profile = {
   github: "https://github.com/Tushar-Khandelwal-2004",
   x: "https://x.com/Beluga_69_69",
+  discord: "https://discord.gg/2DdMCVvz8K",
 };
 
 export const repository = "https://github.com/Tushar-Khandelwal-2004/UNO";
@@ -50,6 +51,12 @@ function SocialIcons({ className = "" }: { className?: string }) {
         </svg>
         <span aria-hidden="true" className="arcade-social-tooltip arcade-label">X</span>
       </a>
+      <a href={profile.discord} aria-label="Join the PlayUNO Discord" {...external}>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M20.32 4.37a19.8 19.8 0 0 0-4.89-1.52c-.21.38-.4.77-.58 1.17a18.1 18.1 0 0 0-5.7 0c-.18-.4-.37-.79-.58-1.17a19.8 19.8 0 0 0-4.9 1.53C.57 9.01-.27 13.53.15 17.98a19.9 19.9 0 0 0 6 3.17c.49-.66.92-1.35 1.28-2.08-.7-.26-1.36-.58-2-.95l.49-.38c3.85 1.8 8.31 1.8 12.16 0l.49.38c-.64.37-1.31.69-2.01.95.37.73.8 1.42 1.29 2.08a19.9 19.9 0 0 0 6-3.17c.49-5.15-.84-9.63-3.53-13.61ZM8.02 15.25c-1.18 0-2.15-1.07-2.15-2.38 0-1.32.95-2.39 2.15-2.39 1.2 0 2.17 1.08 2.15 2.39 0 1.31-.95 2.38-2.15 2.38Zm7.96 0c-1.18 0-2.15-1.07-2.15-2.38 0-1.32.95-2.39 2.15-2.39 1.19 0 2.16 1.08 2.15 2.39 0 1.31-.96 2.38-2.15 2.38Z" />
+        </svg>
+        <span aria-hidden="true" className="arcade-social-tooltip arcade-label">Discord</span>
+      </a>
     </div>
   );
 }
@@ -76,6 +83,7 @@ function Footer({ prefix }: { prefix: string }) {
           <h2 className="arcade-label">Community</h2>
           <a className="arcade-nav arcade-label" href={profile.github} {...external}>GitHub</a>
           <a className="arcade-nav arcade-label" href={profile.x} {...external}>X</a>
+          <a className="arcade-nav arcade-label" href={profile.discord} {...external}>Discord</a>
           <a className="arcade-nav arcade-label" href={repository + "/issues/new?template=bug-report.yml"} {...external}>Report a bug</a>
           <a className="arcade-nav arcade-label" href={repository + "/issues/new?template=feature-request.yml"} {...external}>Request a feature</a>
           <p>Questions or ideas? Open an issue on <a href={repository + "/issues/new/choose"} {...external}>GitHub</a> or message me on <a href={profile.x} {...external}>X</a>.</p>
