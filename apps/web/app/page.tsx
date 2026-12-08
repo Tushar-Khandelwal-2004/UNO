@@ -10,9 +10,7 @@ import RulesDemo from "./landing-rules";
 const title = "Play UNO Online With Friends for Free | PlayUNO";
 const description = "Play UNO online for free in private rooms for 2–8 players. Create a private room, share an invite link, and play on desktop or mobile without signing in.";
 const url = "https://playuno.xyz/";
-const screenshot = "/brand/game-table.webp";
-const logo = "/brand/logo-primary-dark.svg";
-const socialImage = { url: url + screenshot.slice(1), width: 540, height: 720, alt: "A live two-player PlayUNO match" };
+const socialImage = { url: new URL("/brand/link-preview.png", url).href, width: 1698, height: 789, alt: "PlayUNO homepage showing desktop and mobile gameplay" };
 
 export const metadata: Metadata = {
   title,
@@ -24,7 +22,7 @@ export const metadata: Metadata = {
     url,
     type: "website",
     siteName: "PlayUNO",
-    images: [socialImage, { url: url + logo.slice(1), width: 1136, height: 296, alt: "PlayUNO" }],
+    images: [socialImage],
   },
   twitter: { card: "summary_large_image", title, description, images: [socialImage] },
 };
