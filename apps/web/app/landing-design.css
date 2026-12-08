@@ -342,7 +342,8 @@
   .arcade-float-penalty { right:4%; }
 }
 
-html:has(.arcade-v3) { scroll-behavior: smooth; }
+html:has(.arcade-v3) { scroll-behavior: smooth; scrollbar-width: none; }
+html:has(.arcade-v3)::-webkit-scrollbar { display: none; }
 @media (prefers-reduced-motion: reduce) {
   html:has(.arcade-v3) { scroll-behavior: auto; }
 }
