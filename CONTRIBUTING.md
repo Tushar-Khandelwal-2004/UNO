@@ -1,29 +1,34 @@
 # Contributing to PlayUNO
 
-Please follow our [Code of Conduct](CODE_OF_CONDUCT.md) in project discussions and reviews.
+Please follow the [Code of Conduct](CODE_OF_CONDUCT.md) in project discussions and reviews.
 
-## Run a local match
+## Before you start
 
-Install Node.js 24 to match CI. Clone your fork and run these commands from the repository root:
+- Search [open issues](https://github.com/Tushar-Khandelwal-2004/UNO/issues) for existing reports and proposals.
+- Use the [issue forms](https://github.com/Tushar-Khandelwal-2004/UNO/issues/new/choose) to report a bug or discuss a larger change. For bugs, include what you expected, steps to reproduce, and your browser and device. Hide room codes and personal details in screenshots or logs.
+- Fork the repository and create a branch from the latest `main` in your fork.
+
+## Develop and verify
+
+Follow the [local setup](README.md#local-development) to install dependencies with Node.js 24 and run the web app and realtime server. Use the [project structure](README.md#project-structure) to find the code you need.
+
+For code changes, run the same build, type-check, and test commands used by [CI](.github/workflows/cloudflare.yml):
 
 ```sh
-npm ci
-npm run dev:realtime
+npm run build:packages
+npm run typecheck
+npm test
+npm run build:cloudflare --workspace @uno/web
 ```
 
-Keep the realtime server running and start the frontend in a second terminal:
-
-```sh
-npm run dev:web
-```
-
-Open http://localhost:3000 in a regular browser window and a private window. Create a room in one, join from the invite in the other, then start a match. See the [project structure](README.md#project-structure) to find the code you need.
+- **Gameplay or networking changes** — Open the app in a regular window and a private window. Create a room, join via the invite, start a match, and exercise the behavior you changed in both windows.
+- **UI changes** — Check the affected screens at desktop and mobile sizes. Include screenshots where they help reviewers see the change.
+- **Documentation changes** — Check links and anchors, and verify commands against the repository scripts.
 
 ## Open a pull request
 
-1. For a bug, open or find an issue with steps to reproduce it, the expected behavior, and your browser and device. For a larger change, discuss the scope in an issue first.
-2. Create a branch from the latest `main` in your fork. Keep the PR focused and update tests or documentation where behavior changes.
-3. Run `npm test`, `npm run typecheck`, and `npm run build`. For gameplay or networking changes, also try a local two-player match. For UI changes, include desktop and mobile screenshots where relevant.
-4. Open a PR against `main` with the problem, your changes, and what you tested. Link the issue if there is one. Respond to review feedback in the PR.
+Open a focused PR against `main`. Describe the problem and what changed, link the issue if there is one, and summarize what you verified. Update tests or documentation when behavior changes. Review the diff for secrets and personal data before pushing.
 
-Review your diff for secrets and personal data before pushing. If you find a security issue, use GitHub's [private vulnerability reporting](https://docs.github.com/en/code-security/security-advisories/working-with-repository-security-advisories/privately-reporting-a-security-vulnerability) if it is enabled. Otherwise, ask the maintainer for a private contact method without sharing vulnerability details publicly.
+## Report a security vulnerability
+
+Under the repository's [Security advisories](https://github.com/Tushar-Khandelwal-2004/UNO/security/advisories), select **Report a vulnerability** if available. If the button is unavailable, ask the maintainer for a private contact method and keep vulnerability details out of public issues and comments. [GitHub's private reporting guide](https://docs.github.com/en/code-security/how-tos/report-and-fix-vulnerabilities/report-privately)

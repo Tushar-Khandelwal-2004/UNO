@@ -12,6 +12,6 @@ Harassment, discriminatory language, personal attacks, threats, unwanted sexual 
 
 ## Reporting and enforcement
 
-To raise a concern, ask [the maintainer](https://github.com/Tushar-Khandelwal-2004) for a private contact method without posting the report or identifying details in a public issue. For abuse on GitHub, including concerns involving the maintainer, you can report the content privately to [GitHub Support](https://docs.github.com/en/site-policy/acceptable-use-policies/github-acceptable-use-policies#6-reporting-abuse).
+To raise a concern, ask [the maintainer](https://github.com/Tushar-Khandelwal-2004) for a private contact method without posting the report or identifying details in a public issue. For abuse on GitHub, including concerns involving the maintainer, you can report the content privately to [GitHub Support](https://docs.github.com/en/communities/maintaining-your-safety-on-github/reporting-abuse-or-spam).
 
 Include relevant links, dates, and a description of what happened if you can share them safely. The maintainer will review reports and limit disclosure to what is needed to address the incident. Depending on the circumstances, the maintainer may remove content, issue a warning, or restrict participation. Retaliation against anyone who reports a concern is prohibited.
