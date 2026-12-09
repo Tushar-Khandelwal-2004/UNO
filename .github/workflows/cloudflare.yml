@@ -82,5 +82,19 @@ jobs:
           version=$(jq -ers 'map(select(.type == "version-upload")) | last | .version_id' "$WRANGLER_OUTPUT_FILE_PATH")
           unset WRANGLER_OUTPUT_FILE_PATH
           npm exec --workspace @uno/web -- wrangler versions deploy --env production "$version@100%" --yes --message "$GITHUB_SHA"
-          curl --fail --silent --show-error --retry 5 --retry-all-errors --max-time 15 -D "$RUNNER_TEMP/uno-headers" -o /dev/null https://playuno.xyz/
-          grep -iq '^x-opennext: 1' "$RUNNER_TEMP/uno-headers"
+          npm exec --workspace @uno/web -- wrangler deployments status --env production --json |
+            jq -e --arg version "$version" '.versions == [{version_id: $version, percentage: 100}]' > /dev/null
+
+          headers="$RUNNER_TEMP/uno-headers"
+          status=$(curl --silent --show-error --retry 5 --retry-all-errors --max-time 15 \
+            --user-agent 'PlayUNO-Deployment-Check/1.0 (+https://github.com/Tushar-Khandelwal-2004/UNO)' \
+            --dump-header "$headers" --output /dev/null --write-out '%{http_code}' https://playuno.xyz/)
+          ray=$(grep -i '^cf-ray:' "$headers" | tail -n 1 | tr -d '\r' || true)
+          if [[ "$status" == 200 ]] && grep -iq '^x-opennext: 1[[:space:]]*$' "$headers"; then
+            echo "Verified the production homepage."
+          elif [[ "$status" == 403 ]] && grep -iq '^cf-mitigated: challenge[[:space:]]*$' "$headers"; then
+            echo "::warning::Cloudflare challenged the GitHub runner. The deployed Worker version is serving 100% of traffic, but the public homepage probe could not complete. $ray"
+          else
+            echo "::error::Expected HTTP 200 and x-opennext: 1 from the production homepage. Received HTTP $status. $ray"
+            exit 1
+          fi
