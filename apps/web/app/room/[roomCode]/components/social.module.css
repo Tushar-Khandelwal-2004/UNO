@@ -24,9 +24,6 @@
   18%, 60% { opacity: 1; }
   100% { opacity: 0; transform: translate(calc(-50% + var(--drift)), var(--rise)) rotate(12deg); }
 }
-.preview {
-  animation: linger 9s both;
-}
 @keyframes linger {
   0%, 100% { opacity: 0; }
   3%, 90% { opacity: 1; }
@@ -38,13 +35,14 @@
 
 .panel, .feed {
   position: absolute;
-  top: 64px;
+
   right: 12px;
   z-index: 39;
   width: min(320px, 100% - 24px);
   color: white;
 }
 .panel {
+  bottom: 12px;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -61,27 +59,35 @@
   from { opacity: 0; transform: translateY(-5px); }
 }
 .feed {
+  top: 64px;
   width: min(310px, 42vw);
-  pointer-events: none;
-}
-.preview {
+  max-height: 5lh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-width: thin;
+  scrollbar-color: #ffffff50 transparent;
+  border-radius: 8px;
+  background: #101619c9;
+  font-size: 14px;
+  line-height: 24px;
   overflow-wrap: anywhere;
-  padding: 4px 8px;
-  margin-bottom: 3px;
-  background: #101619cf;
-  border-radius: 9px;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
+}
+.feed p {
+  padding-inline: 8px;
+  animation: arrive 180ms ease-out;
+}
+@keyframes arrive {
+  from { opacity: 0; transform: translateY(6px); }
 }
 @media (max-width: 600px), (max-height: 480px) {
-  .preview { font-size: 12px; }
-  .preview:nth-last-child(n+3) { display: none; }
+  .feed { font-size: 12px; line-height: 17px; }
+  .feed p { padding-inline: 5px; }
 }
-@media (max-height: 480px) {
-  .panel, .feed { top: 52px; }
+@media (max-height: 479px) {
+  .feed { top: 52px; }
+  .panel { max-height: calc(100dvh - 150px); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .panel { animation: none; }
+  .panel, .feed p { animation: none; }
 }

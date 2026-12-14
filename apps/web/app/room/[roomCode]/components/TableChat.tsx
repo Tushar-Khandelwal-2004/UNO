@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { CHAT_LIMIT, reactionSchema, type ChatMessage, type QuickMessage } from "@uno/protocol";
 import type { RealtimeSocket } from "../../../realtime-client";
 import styles from "./social.module.css";
@@ -24,19 +24,20 @@ function nameColor(id: string) {
 export function TableChat({ messages, open, onClose, onReact, socket }: Props) {
   const panel = useRef<HTMLElement>(null);
   const log = useRef<HTMLDivElement>(null);
+  const following = useRef(true);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    if (log.current) log.current.scrollTop = log.current.scrollHeight;
-  }, [messages, open]);
+  useLayoutEffect(() => {
+    if (following.current && log.current) log.current.scrollTop = log.current.scrollHeight;
+  }, [messages]);
 
   useEffect(() => {
     if (!open) return;
     function dismiss(event: PointerEvent) {
       const target = event.target;
-      if (target instanceof Element && !panel.current?.contains(target) && !target.closest('[data-testid="chat-button"]')) onClose();
+      if (target instanceof Element && !panel.current?.contains(target) && !log.current?.contains(target) && !target.closest('[data-testid="chat-button"]')) onClose();
     }
     function escape(event: KeyboardEvent) {
       if (event.key === "Escape") onClose();
@@ -66,25 +67,26 @@ export function TableChat({ messages, open, onClose, onReact, socket }: Props) {
     }
   }
 
-  const renderMessage = (message: Props["messages"][number], preview: boolean) => (
-    <p key={message.id} className={preview ? styles.preview : "px-2 py-1 wrap-anywhere"}>
-      <strong style={{ color: nameColor(message.playerId) }}><bdi>{message.displayName}</bdi> </strong>
-      <bdi>{message.text}</bdi>
-    </p>
-  );
-
   return (<>
-    <div role="log" aria-hidden={open} className={styles.feed} style={{ visibility: open ? "hidden" : "visible" }}>
-      {messages.slice(-4).map(message => renderMessage(message, true))}
-    </div>
+    {messages.length > 0 && (
+      <div ref={log} role="log" aria-label="Live chat" tabIndex={0} className={styles.feed}
+        onScroll={({ currentTarget }) => {
+          const { scrollHeight, clientHeight, scrollTop } = currentTarget;
+          following.current = scrollHeight - clientHeight - scrollTop < 4;
+        }}>
+        {messages.map(message => (
+          <p key={message.id}>
+            <strong style={{ color: nameColor(message.playerId) }}><bdi>{message.displayName}</bdi> </strong>
+            <bdi>{message.text}</bdi>
+          </p>
+        ))}
+      </div>
+    )}
     {open && <aside ref={panel} aria-label="Table chat" className={styles.panel}>
       <header className="flex items-center justify-between pl-2 text-sm font-extrabold">
         Table chat
         <button aria-label="Close chat" className="size-8 rounded-full hover:bg-white/10" onClick={onClose}>✕</button>
       </header>
-      <div ref={log} role="log" className="min-h-0 overflow-y-auto overscroll-contain text-sm leading-snug">
-        {messages.map(message => renderMessage(message, false))}
-      </div>
       <div className="grid grid-cols-6 gap-1">
         {reactionSchema.shape.messageId.options.map(emoji => (
           <button key={emoji} className="h-9 rounded-lg bg-white/5 text-xl transition hover:bg-white/15 active:scale-90 motion-reduce:transition-none"
