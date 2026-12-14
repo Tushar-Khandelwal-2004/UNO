@@ -6,7 +6,7 @@ export const origin = "https://playuno.xyz";
 export const pages = {
   "/": {
     name: "PlayUNO",
-    title: "PlayUNO: Play Uno Online Free With Friends, No Sign In",
+    title: "Play Uno Online Free With Friends, No Sign In | PlayUNO",
     description: "Play Uno online with friends in a free private room for 2 to 8 players. Share a link, choose house rules and play on phone or computer without a login.",
     updated: "2026-12-14",
   },
