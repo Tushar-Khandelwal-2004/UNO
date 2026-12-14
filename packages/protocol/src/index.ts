@@ -41,8 +41,14 @@ export const roomSettingsSchema = z.object({
   sevenZero: z.boolean().optional(),
 }).strict();
 
+export const CHAT_LIMIT = 80;
+export const chatSchema = z.object({
+  text: z.string().trim().min(1).max(CHAT_LIMIT).regex(/^[^\x00-\x1f\x7f]+$/),
+});
+export type ChatMessage = { playerId: string; displayName: string; text: string };
+
 export const reactionSchema = z.object({
-  messageId: z.enum(["Nice!", "Dang!", "GG", "Hurry up!", "Oops", "Wow!", "Your turn", "Good game"]),
+  messageId: z.enum(["😄", "😂", "😍", "😱", "😭", "😎", "😡", "🤯", "🔥", "👏", "❤️", "👍"]),
 });
 
 export const callUnoSchema = z.object({
@@ -87,6 +93,7 @@ export interface PublicPlayer {
   cardCount: number;
   unoCalled: boolean;
   reaction?: QuickMessage;
+  reactionAt?: number;
 }
 
 export interface PublicRoom {

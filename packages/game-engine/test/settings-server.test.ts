@@ -166,7 +166,7 @@ describe("room settings, kick, swap, and authoritative timers", () => {
     expect(timedStart.room!.game!.turnEndsAt! - timedStart.room!.game!.serverTime!).toBe(30_000);
     const room = roomOf(timed);
     const deadline = room.turnEndsAt;
-    const reaction = await emitAck(timed.sockets[0]!, "player:reaction", { messageId: "Nice!" });
+    const reaction = await emitAck(timed.sockets[0]!, "player:reaction", { messageId: "😄" });
     expect(reaction.ok).toBe(true);
     expect(room.turnEndsAt).toBe(deadline);
     expect(reaction.room?.game?.serverTime).toBeDefined();

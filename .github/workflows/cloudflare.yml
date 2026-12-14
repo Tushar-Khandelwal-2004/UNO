@@ -16,6 +16,8 @@ concurrency:
 
 jobs:
   build:
+    outputs:
+      preview: ${{ steps.preview.outputs.enabled }}
     if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -25,6 +27,20 @@ jobs:
       NEXT_PUBLIC_REALTIME_TRANSPORT: websocket
       WRANGLER_SEND_METRICS: 'false'
     steps:
+      - name: Check staging availability
+        id: preview
+        if: >-
+          github.event_name == 'pull_request' &&
+          github.event.pull_request.head.repo.full_name == github.repository &&
+          github.actor != 'dependabot[bot]'
+        env:
+          HAS_TOKEN: ${{ secrets.CLOUDFLARE_STAGING_API_TOKEN != '' }}
+        run: |
+          echo "enabled=$HAS_TOKEN" >> "$GITHUB_OUTPUT"
+          if [[ "$HAS_TOKEN" != true ]]; then
+            echo "::warning::Preview skipped. Configure CLOUDFLARE_STAGING_API_TOKEN and re-run all jobs."
+            echo "Staging was not updated. Set CLOUDFLARE_STAGING_API_TOKEN and re-run all jobs." >> "$GITHUB_STEP_SUMMARY"
+          fi
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
@@ -36,7 +52,9 @@ jobs:
       - run: npm run build:packages
       - run: npm run typecheck
       - run: npm test
+      # When enabled, the preview job builds with the staging URL instead.
       - run: npm run build:cloudflare --workspace @uno/web
+        if: steps.preview.outputs.enabled != 'true'
 
       - name: Check deployment credentials
         if: github.event_name != 'pull_request'
@@ -97,4 +115,94 @@ jobs:
           else
             echo "::error::Expected HTTP 200 and x-opennext: 1 from the production homepage. Received HTTP $status. $ray"
             exit 1
+          fi
+
+  preview:
+    needs: build
+    if: needs.build.outputs.preview == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: cloudflare-staging
+      url: https://uno-frontend-staging.uno-web.workers.dev
+    # The pair of staging Workers is shared across PRs.
+    concurrency:
+      group: cloudflare-staging
+      cancel-in-progress: false
+    env:
+      PREVIEW_URL: https://uno-frontend-staging.uno-web.workers.dev
+      NEXT_PUBLIC_REALTIME_URL: https://uno-realtime-staging.uno-web.workers.dev
+      NEXT_PUBLIC_REALTIME_TRANSPORT: websocket
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run build:packages
+      - run: npm run build:cloudflare --workspace @uno/web
+      - run: npx playwright install --only-shell chromium
+      - name: Deploy staging Workers
+        id: staging
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_STAGING_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [[ -z "$CLOUDFLARE_API_TOKEN" ]]; then
+            echo "::error::Set CLOUDFLARE_STAGING_API_TOKEN for both staging Workers. Production credentials are never used for previews."
+            exit 1
+          fi
+          # Only the top-level Wrangler configs target staging.
+          npm run deploy:cloudflare --workspace @uno/realtime -- --env="" --name uno-realtime-staging
+          curl -fsS --retry 5 --retry-all-errors --max-time 15 -H "Origin: $PREVIEW_URL" "$NEXT_PUBLIC_REALTIME_URL/online" | jq -e '.playersOnline | type == "number"'
+          npm run deploy:cloudflare --workspace @uno/web -- --env="" --name uno-frontend-staging
+      - name: Package the staging frontend for manual deployment
+        if: failure() && steps.staging.outcome == 'failure'
+        run: tar -C apps/web -czf staging-frontend.tar.gz .open-next
+      - uses: actions/upload-artifact@v4
+        if: failure() && steps.staging.outcome == 'failure'
+        with:
+          name: staging-frontend
+          path: staging-frontend.tar.gz
+          retention-days: 1
+      - name: Verify multiplayer and publish the preview link
+        run: |
+          curl -fsS --retry 5 --retry-all-errors --max-time 15 "$PREVIEW_URL/" -o /dev/null
+          node scripts/preview-smoke.mjs
+          echo "### [Play the shared Cloudflare preview]($PREVIEW_URL)" >> "$GITHUB_STEP_SUMMARY"
+          echo "PR #${{ github.event.number }} at ${{ github.event.pull_request.head.sha }}. A later staging deployment replaces this preview." >> "$GITHUB_STEP_SUMMARY"
+
+  preview-link:
+    needs: preview
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Publish or refresh the Cloudflare preview comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          comments="repos/$GITHUB_REPOSITORY/issues/$PR/comments"
+          id=$(gh api --paginate "$comments" --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- cloudflare-preview -->"))) | .id' | head -1)
+          body=$(cat <<EOF
+          <!-- cloudflare-preview -->
+          ### [Open Cloudflare preview](https://uno-frontend-staging.uno-web.workers.dev)
+
+          | Deployment | Commit | Multiplayer |
+          | --- | --- | --- |
+          | [Cloudflare staging]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID) | ${SHA:0:7} | Two-player test passed |
+
+          This URL is shared across PRs. The next staging deployment replaces this build.
+          EOF
+          )
+          if [[ -n "$id" ]]; then
+            gh api --silent --method PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -f body="$body"
+          else
+            gh api --silent --method POST "$comments" -f body="$body"
           fi
