@@ -13,6 +13,8 @@ type Props = {
   socket: RealtimeSocket | null;
 };
 
+const compactChat = () => window.matchMedia("(max-width: 1023px), (max-height: 479px)").matches;
+
 const colors = ["#f7c948", "#7dd3fc", "#86efac", "#fda4af", "#d8b4fe"];
 
 function nameColor(id: string) {
@@ -22,6 +24,7 @@ function nameColor(id: string) {
 }
 
 export function TableChat({ messages, open, onClose, onReact, socket }: Props) {
+  const input = useRef<HTMLInputElement>(null);
   const panel = useRef<HTMLElement>(null);
   const log = useRef<HTMLDivElement>(null);
   const following = useRef(true);
@@ -34,17 +37,33 @@ export function TableChat({ messages, open, onClose, onReact, socket }: Props) {
   }, [messages]);
 
   useEffect(() => {
+    if (open && !compactChat()) input.current?.focus({ preventScroll: true });
+  }, [open]);
+
+  useEffect(() => {
     if (!open) return;
+    function keepTyping(event: MouseEvent) {
+      if (event.button !== 0 || compactChat() || document.activeElement !== input.current) return;
+      // Suppress mouse focus transfer only. Card pointer events and button clicks still run.
+      const target = event.target;
+      if (target instanceof Element && (target.closest('[data-layout-role="game-content"]') ||
+          (panel.current?.contains(target) && target.closest('button[type="submit"]')))) {
+        event.preventDefault();
+      }
+    }
     function dismiss(event: PointerEvent) {
+      if (!compactChat()) return;
       const target = event.target;
       if (target instanceof Element && !panel.current?.contains(target) && !log.current?.contains(target) && !target.closest('[data-testid="chat-button"]')) onClose();
     }
     function escape(event: KeyboardEvent) {
       if (event.key === "Escape") onClose();
     }
+    document.addEventListener("mousedown", keepTyping);
     document.addEventListener("pointerdown", dismiss);
     document.addEventListener("keydown", escape);
     return () => {
+      document.removeEventListener("mousedown", keepTyping);
       document.removeEventListener("pointerdown", dismiss);
       document.removeEventListener("keydown", escape);
     };
@@ -66,7 +85,7 @@ export function TableChat({ messages, open, onClose, onReact, socket }: Props) {
       // The message broadcast can reach us before the acknowledgement.
       following.current = true;
       if (log.current) log.current.scrollTop = log.current.scrollHeight;
-      if (window.matchMedia("(max-width: 1023px), (max-height: 479px)").matches) onClose();
+      if (compactChat()) onClose();
     } catch {
       setError("Connection interrupted. Try again.");
     } finally {
@@ -105,10 +124,10 @@ export function TableChat({ messages, open, onClose, onReact, socket }: Props) {
       </div>
       {error && <p role="alert" className="text-xs text-red-200">{error}</p>}
       <form onSubmit={send} className="flex gap-1">
-        <input aria-label="Message" aria-describedby="chat-length" placeholder="Message the table…" maxLength={CHAT_LIMIT} value={draft}
+        <input ref={input} aria-label="Message" aria-describedby="chat-length" placeholder="Message the table…" maxLength={CHAT_LIMIT} value={draft}
           readOnly={sending} onChange={event => setDraft(event.target.value)}
           className="min-w-0 flex-1 rounded-button bg-black/25 px-3 text-base outline-uno-accent" />
-        <button disabled={sending || !draft.trim()} className="min-h-10 rounded-button bg-uno-accent px-3 text-sm font-extrabold text-[#493600] disabled:opacity-50">Send</button>
+        <button type="submit" disabled={sending || !draft.trim()} className="min-h-10 rounded-button bg-uno-accent px-3 text-sm font-extrabold text-[#493600] disabled:opacity-50">Send</button>
       </form>
     </aside>}
   </>);

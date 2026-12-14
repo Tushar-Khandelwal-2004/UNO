@@ -440,8 +440,26 @@ async function catchProof(browser: Browser, viewport: Viewport) {
     assert(beforeCatch);
     const card = host.locator('[data-layout-role="hand-zone"] [data-card-id="catch-proof-play"]');
     await expect(card).toHaveAttribute("data-card-legal", "true");
-    await card.press("Enter");
-    await card.press("Enter");
+    if (compact) {
+      await card.press("Enter");
+      await card.press("Enter");
+    } else {
+      await host.getByTestId("chat-button").click();
+      const draft = host.getByLabel("Message", { exact: true });
+      await expect(draft).toBeFocused();
+      await host.keyboard.type("My turn");
+      await host.keyboard.press("ArrowLeft");
+      await card.click();
+      await card.click();
+      await expect(draft).toBeFocused();
+      await host.keyboard.type("!");
+      await expect(draft).toHaveValue("My tur!n");
+      await host.getByRole("button", { name: "Send", exact: true }).click();
+      await expect(draft).toHaveValue("");
+      await expect(draft).toBeFocused();
+      await host.keyboard.press("Escape");
+      await expect(draft).toBeHidden();
+    }
     await expect(hostButton).toHaveText("Call UNO now");
     await expect(host.getByTestId("my-seat").getByText("UNO missed", { exact: true })).toBeVisible();
     await expect(catchButton).toBeEnabled();
