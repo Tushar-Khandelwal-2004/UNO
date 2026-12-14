@@ -1,3 +1,4 @@
+import { guides, pages } from "./seo";
 import type { ReactNode } from "react";
 import Image from "next/image";
 import { Source_Code_Pro } from "next/font/google";
@@ -78,6 +79,12 @@ function Footer({ prefix }: { prefix: string }) {
           <h2 className="arcade-label">Product</h2>
           <SectionLinks prefix={prefix} />
           <a href={prefix ? "/#play-now" : "#quick-start"} data-entry-focus="create" className="arcade-nav arcade-label">Play now</a>
+        </nav>
+        <nav aria-label="Guides" className="arcade-footer-links">
+          <h2 className="arcade-label">Guides</h2>
+          {(["/guides", ...guides, "/about"] as const).map(path => (
+            <a key={path} className="arcade-nav arcade-label" href={path}>{pages[path].name}</a>
+          ))}
         </nav>
         <nav aria-label="Community" className="arcade-footer-links">
           <h2 className="arcade-label">Community</h2>

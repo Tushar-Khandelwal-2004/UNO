@@ -1,0 +1,22 @@
+import { Article } from "../article";
+import { pageMetadata } from "../seo";
+
+const path = "/guides";
+export const metadata = pageMetadata(path);
+
+export default function Page() {
+  return (
+    <Article path={path} title="Uno" accent="guides"
+      intro="Learn a turn, check a house rule or get friends into the same room. Each guide uses examples from PlayUNO.">
+      <section>
+        <h2 className="arcade-heading">At the table</h2>
+        <p className="arcade-body"><a href="/how-to-play-uno">How to play Uno</a> explains matching, action cards and why a Reverse gives you another turn with two players.</p>
+        <p className="arcade-body"><a href="/uno-house-rules">Uno house rules</a> walks through draw penalties, swaps and the direction hands travel after a zero.</p>
+      </section>
+      <section>
+        <h2 className="arcade-heading">Before the deal</h2>
+        <p className="arcade-body"><a href="/play-uno-online-with-friends">Play Uno online with friends</a> shows how to share an invite, join by code and reconnect to a match.</p>
+      </section>
+    </Article>
+  );
+}
