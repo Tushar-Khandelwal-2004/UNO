@@ -175,3 +175,34 @@ jobs:
           node scripts/preview-smoke.mjs
           echo "### [Play the shared Cloudflare preview]($PREVIEW_URL)" >> "$GITHUB_STEP_SUMMARY"
           echo "PR #${{ github.event.number }} at ${{ github.event.pull_request.head.sha }}. A later staging deployment replaces this preview." >> "$GITHUB_STEP_SUMMARY"
+
+  preview-link:
+    needs: preview
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Publish or refresh the Cloudflare preview comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          comments="repos/$GITHUB_REPOSITORY/issues/$PR/comments"
+          id=$(gh api --paginate "$comments" --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- cloudflare-preview -->"))) | .id' | head -1)
+          body=$(cat <<EOF
+          <!-- cloudflare-preview -->
+          ### [Open Cloudflare preview](https://uno-frontend-staging.uno-web.workers.dev)
+
+          | Deployment | Commit | Multiplayer |
+          | --- | --- | --- |
+          | [Cloudflare staging]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID) | ${SHA:0:7} | Two-player test passed |
+
+          This URL is shared across PRs. The next staging deployment replaces this build.
+          EOF
+          )
+          if [[ -n "$id" ]]; then
+            gh api --silent --method PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -f body="$body"
+          else
+            gh api --silent --method POST "$comments" -f body="$body"
+          fi
