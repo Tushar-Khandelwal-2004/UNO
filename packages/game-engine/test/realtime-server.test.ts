@@ -340,7 +340,7 @@ describe("realtime server authoritative rules", () => {
 
   it("delivers trimmed chat with server-assigned identity and limits spam", async () => {
     const { first, second } = await startMatch();
-    for (const text of ["   ", "x".repeat(161), "one\ntwo"]) {
+    for (const text of ["   ", "x".repeat(81), "one\ntwo"]) {
       expect((await emitAck(first, "chat:send", { text })).code).toBe("INVALID_INPUT");
     }
     const received = new Promise(resolve => second.once("chat:message", resolve));

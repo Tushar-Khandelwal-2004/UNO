@@ -41,7 +41,7 @@ export const roomSettingsSchema = z.object({
   sevenZero: z.boolean().optional(),
 }).strict();
 
-export const CHAT_LIMIT = 160;
+export const CHAT_LIMIT = 80;
 export const chatSchema = z.object({
   text: z.string().trim().min(1).max(CHAT_LIMIT).regex(/^[^\x00-\x1f\x7f]+$/),
 });

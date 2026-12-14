@@ -85,6 +85,9 @@ export function TableChat({ messages, open, onClose, onReact, socket }: Props) {
     {open && <aside ref={panel} aria-label="Table chat" className={styles.panel}>
       <header className="flex items-center justify-between pl-2 text-sm font-extrabold">
         Table chat
+        <span id="chat-length" className={`ml-auto mr-2 text-xs tabular-nums ${draft.length >= CHAT_LIMIT ? "text-uno-accent" : "text-uno-muted"}`}>
+          {draft.length}/{CHAT_LIMIT}
+        </span>
         <button aria-label="Close chat" className="size-8 rounded-full hover:bg-white/10" onClick={onClose}>✕</button>
       </header>
       <div className="grid grid-cols-6 gap-1">
@@ -95,7 +98,7 @@ export function TableChat({ messages, open, onClose, onReact, socket }: Props) {
       </div>
       {error && <p role="alert" className="text-xs text-red-200">{error}</p>}
       <form onSubmit={send} className="flex gap-1">
-        <input aria-label="Message" placeholder="Message the table…" maxLength={CHAT_LIMIT} value={draft}
+        <input aria-label="Message" aria-describedby="chat-length" placeholder="Message the table…" maxLength={CHAT_LIMIT} value={draft}
           readOnly={sending} onChange={event => setDraft(event.target.value)}
           className="min-w-0 flex-1 rounded-button bg-black/25 px-3 text-base outline-uno-accent" />
         <button disabled={sending || !draft.trim()} className="min-h-10 rounded-button bg-uno-accent px-3 text-sm font-extrabold text-[#493600] disabled:opacity-50">Send</button>
