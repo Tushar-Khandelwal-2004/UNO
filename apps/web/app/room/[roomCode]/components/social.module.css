@@ -65,13 +65,14 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   touch-action: pan-y;
-  scrollbar-width: thin;
-  scrollbar-color: #ffffff50 transparent;
-  border-radius: 8px;
-  background: #101619c9;
+  scrollbar-width: none;
+  background: transparent;
   font-size: 14px;
   line-height: 24px;
   overflow-wrap: anywhere;
+}
+.feed::-webkit-scrollbar {
+  display: none;
 }
 .feed p {
   padding-inline: 8px;
