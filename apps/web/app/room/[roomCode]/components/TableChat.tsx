@@ -58,8 +58,15 @@ export function TableChat({ messages, open, onClose, onReact, socket }: Props) {
     try {
       if (!socket?.connected) throw new Error();
       const result = await socket.timeout(5000).emitWithAck("chat:send", { text: draft.trim() });
-      if (result.ok) setDraft("");
-      else setError(result.message ?? "Message failed.");
+      if (!result.ok) {
+        setError(result.message ?? "Message failed.");
+        return;
+      }
+      setDraft("");
+      // The message broadcast can reach us before the acknowledgement.
+      following.current = true;
+      if (log.current) log.current.scrollTop = log.current.scrollHeight;
+      if (window.matchMedia("(max-width: 1023px), (max-height: 479px)").matches) onClose();
     } catch {
       setError("Connection interrupted. Try again.");
     } finally {

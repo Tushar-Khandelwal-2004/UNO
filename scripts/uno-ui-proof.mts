@@ -377,10 +377,16 @@ async function catchProof(browser: Browser, viewport: Viewport) {
     await expect(host.getByRole("img", { name: "😄" }).locator("span:visible")).toHaveCount(1);
     await peers[1]!.emulateMedia({ reducedMotion: "reduce" });
     await peers[0]!.getByTestId("chat-button").click();
-    await peers[0]!.getByLabel("Message", { exact: true }).fill("Great turn!");
+    const input = peers[0]!.getByLabel("Message", { exact: true });
+    await input.fill("x".repeat(81));
+    await expect(input).toHaveValue("x".repeat(80));
+    await input.fill("Great turn!");
     await peers[0]!.getByRole("button", { name: "Send", exact: true }).click();
     await expect(host.getByRole("log")).toContainText("Great turn!");
     const sender = peers[0]!;
+    const compact = viewport.width < 1024 || viewport.height < 480;
+    await expect(input).toBeVisible({ visible: !compact });
+    if (compact) await sender.getByTestId("chat-button").click();
     const feed = sender.getByRole("log", { name: "Live chat" });
     await expect(sender.getByLabel("Table chat", { exact: true })).not.toContainText("Great turn!");
     const post = (n: number) => runtime.io.to(code).emit("chat:message", {
@@ -411,7 +417,14 @@ async function catchProof(browser: Browser, viewport: Viewport) {
     }
     await sender.setViewportSize(viewport);
     await sender.screenshot({ path: path.join(directory, "chat.png") });
-    await sender.getByLabel("Close chat").click();
+    await feed.evaluate(el => el.scrollTop = (el.scrollHeight - el.clientHeight) / 2);
+    await expect.poll(atBottom).toBe(false);
+    await input.fill("Back to live");
+    await input.press("Enter");
+    await expect(feed.locator("p").last()).toHaveText("Blair Back to live");
+    await expect.poll(atBottom).toBe(true);
+    await expect(input).toBeVisible({ visible: !compact });
+    if (!compact) await sender.getByLabel("Close chat").click();
     const hostButton = host.getByTestId("call-uno");
     await expect(hostButton).toBeEnabled();
     await expect(hostButton).toHaveText("Call UNO");
