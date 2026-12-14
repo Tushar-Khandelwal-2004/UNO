@@ -454,8 +454,11 @@ async function catchProof(browser: Browser, viewport: Viewport) {
       await expect(draft).toBeFocused();
       await host.keyboard.type("!");
       await expect(draft).toHaveValue("My tur!n");
+      await host.keyboard.press("Tab");
       await host.getByRole("button", { name: "Send", exact: true }).click();
-      await expect(draft).toHaveValue("");
+      await host.keyboard.type("Next message");
+      await expect(host.getByRole("log").locator("p").last()).toContainText("My tur!n");
+      await expect(draft).toHaveValue("Next message");
       await expect(draft).toBeFocused();
       await host.keyboard.press("Escape");
       await expect(draft).toBeHidden();

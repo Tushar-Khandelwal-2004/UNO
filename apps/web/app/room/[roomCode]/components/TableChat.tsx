@@ -29,7 +29,7 @@ export function TableChat({ messages, open, onClose, onReact, socket }: Props) {
   const log = useRef<HTMLDivElement>(null);
   const following = useRef(true);
   const [draft, setDraft] = useState("");
-  const [sending, setSending] = useState(false);
+  const [sending, setSending] = useState<"compact" | "desktop" | null>(null);
   const [error, setError] = useState("");
 
   useLayoutEffect(() => {
@@ -72,24 +72,35 @@ export function TableChat({ messages, open, onClose, onReact, socket }: Props) {
   async function send(event: FormEvent) {
     event.preventDefault();
     if (sending || !draft.trim()) return;
-    setSending(true);
+    const compact = compactChat();
+    if (!compact) {
+      input.current?.focus({ preventScroll: true });
+      setDraft("");
+    }
+    setSending(compact ? "compact" : "desktop");
     setError("");
+    // Keep any new text typed while waiting for the server.
+    const restoreDraft = () => setDraft(current => current || draft);
     try {
       if (!socket?.connected) throw new Error();
       const result = await socket.timeout(5000).emitWithAck("chat:send", { text: draft.trim() });
       if (!result.ok) {
+        restoreDraft();
         setError(result.message ?? "Message failed.");
         return;
       }
-      setDraft("");
       // The message broadcast can reach us before the acknowledgement.
       following.current = true;
       if (log.current) log.current.scrollTop = log.current.scrollHeight;
-      if (compactChat()) onClose();
+      if (compact) {
+        setDraft("");
+        onClose();
+      }
     } catch {
+      restoreDraft();
       setError("Connection interrupted. Try again.");
     } finally {
-      setSending(false);
+      setSending(null);
     }
   }
 
@@ -125,9 +136,9 @@ export function TableChat({ messages, open, onClose, onReact, socket }: Props) {
       {error && <p role="alert" className="text-xs text-red-200">{error}</p>}
       <form onSubmit={send} className="flex gap-1">
         <input ref={input} aria-label="Message" aria-describedby="chat-length" placeholder="Message the table…" maxLength={CHAT_LIMIT} value={draft}
-          readOnly={sending} onChange={event => setDraft(event.target.value)}
+          readOnly={sending === "compact"} onChange={event => setDraft(event.target.value)}
           className="min-w-0 flex-1 rounded-button bg-black/25 px-3 text-base outline-uno-accent" />
-        <button type="submit" disabled={sending || !draft.trim()} className="min-h-10 rounded-button bg-uno-accent px-3 text-sm font-extrabold text-[#493600] disabled:opacity-50">Send</button>
+        <button type="submit" disabled={sending !== null || !draft.trim()} className="min-h-10 rounded-button bg-uno-accent px-3 text-sm font-extrabold text-[#493600] disabled:opacity-50">Send</button>
       </form>
     </aside>}
   </>);
