@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Nunito } from "next/font/google";
+import { origin } from "./seo";
 import "./globals.css";
 
 const nunito = Nunito({
@@ -10,10 +11,14 @@ const nunito = Nunito({
 });
 
 export const metadata: Metadata = {
-  title: "UNO Rooms",
-  description: "Play UNO with friends using a room code.",
+  metadataBase: new URL(origin),
   icons: {
-    icon: { url: "/brand/favicon.png", type: "image/png", sizes: "64x64" },
+    icon: [
+      { url: "/favicon.ico", sizes: "48x48" },
+      { url: "/brand/favicon.svg", type: "image/svg+xml", sizes: "any" },
+      ...[48, 96, 192].map(size => ({ url: "/icon-" + size + ".png", sizes: size + "x" + size, type: "image/png" })),
+    ],
+    apple: { url: "/apple-touch-icon.png", sizes: "180x180" },
   },
 };
 
