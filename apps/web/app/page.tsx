@@ -1,4 +1,5 @@
-import type { Metadata } from "next";
+import { HomeSchema } from "./structured-data";
+import { pageMetadata } from "./seo";
 import Image from "next/image";
 import Link from "next/link";
 import QuickStart from "./landing";
@@ -7,25 +8,7 @@ import { ghost, primary } from "./landing-styles";
 import { CardFan, CatchScene, TableScene } from "./landing-scenes";
 import RulesDemo from "./landing-rules";
 
-const title = "Play UNO Online With Friends for Free | PlayUNO";
-const description = "Play UNO online for free in private rooms for 2–8 players. Create a private room, share an invite link, and play on desktop or mobile without signing in.";
-const url = "https://playuno.xyz/";
-const socialImage = { url: new URL("/brand/link-preview.png", url).href, width: 1698, height: 789, alt: "PlayUNO homepage showing desktop and mobile gameplay" };
-
-export const metadata: Metadata = {
-  title,
-  description,
-  alternates: { canonical: url },
-  openGraph: {
-    title,
-    description,
-    url,
-    type: "website",
-    siteName: "PlayUNO",
-    images: [socialImage],
-  },
-  twitter: { card: "summary_large_image", title, description, images: [socialImage] },
-};
+export const metadata = pageMetadata("/");
 
 const steps = [
   { title: "Make a room", description: "Enter a display name and create a private lobby." },
@@ -43,6 +26,8 @@ const rules = [
 ];
 
 const faq = [
+  ["Can we play with house rules?", "Yes. The host can enable stacking, seven and zero, or draw until playable in the lobby."],
+  ["Is PlayUNO affiliated with Mattel?", "No. Tushar built PlayUNO independently."],
   ["Is PlayUNO free?", "Yes. You can create and join rooms for free."],
   ["Do I need an account?", "You only need a display name. There’s no sign in or download."],
   ["How many people can play?", "Each room supports 2 to 8 players."],
@@ -56,10 +41,11 @@ export default function HomePage() {
   return (
     <LandingChrome home>
       <main>
+        <HomeSchema />
         <section className="arcade-wrap arcade-hero" aria-labelledby="hero-title">
           <div className="arcade-hero-copy">
             <h1 id="hero-title" className="arcade-enter">Play UNO online <span>with friends<i aria-hidden="true" className="arcade-cursor" /></span></h1>
-            <p className="arcade-body arcade-enter [--enter-delay:100ms]">Free private rooms for 2–8 players. No sign-in required.</p>
+            <p className="arcade-body arcade-enter [--enter-delay:100ms]">PlayUNO is a free browser game for 2 to 8 friends. Share a private room and play with no login.</p>
             <div className="arcade-actions arcade-enter [--enter-delay:200ms]">
               <a href="#quick-start" data-entry-focus="create" className={primary}>Play now <span aria-hidden="true">↗</span></a>
               <a href="#join" className={ghost}>Join with a code</a>
@@ -103,6 +89,7 @@ export default function HomePage() {
                 </li>
               ))}
             </ol>
+            <a className="arcade-nav arcade-label" href="/play-uno-online-with-friends">Invite friends to a private room</a>
           </div>
         </section>
 
@@ -113,7 +100,7 @@ export default function HomePage() {
             <h2 id="table-heading" className="arcade-heading">The table in <span>action</span></h2>
             <p className="arcade-body">Drag a playable card onto the discard pile with your mouse or finger. Cards you can’t play stay locked.</p>
             <p className="arcade-body">Match the top card by color, number, or symbol, or play a Wild when allowed. Draw if you can’t play. Empty your hand first to win.</p>
-            <Link href="/how-to-play" className="arcade-nav arcade-label">Read the game guide <span aria-hidden="true">↗</span></Link>
+            <Link href="/how-to-play-uno" className="arcade-nav arcade-label">Learn how to play Uno <span aria-hidden="true">↗</span></Link>
           </div>
         </section>
 
@@ -121,11 +108,11 @@ export default function HomePage() {
           <div className="arcade-wrap arcade-section" data-arcade-reveal>
             <p className="arcade-kicker">04 / Customize</p>
             <h2 id="rules-heading" className="arcade-heading">House <span>rules</span></h2>
-            <p className="arcade-body">As host, you can adjust these settings before you start a match.</p>
+            <p className="arcade-body">As host, you can adjust these settings before you start a match. <a className="underline" href="/uno-house-rules">Compare Uno house rules</a>.</p>
             <div className="arcade-bento">
               <RulesDemo rules={rules} />
               <aside className="arcade-rule-notes">
-                <div><b className="arcade-label">Hand swap</b><p className="arcade-body">{rules[4]!.description}</p></div>
+                <div><b className="arcade-label">Hand swap</b><p className="arcade-body">{rules[5]!.description}</p></div>
                 <div><b className="arcade-label">Draw penalty</b><p className="arcade-body">{rules[2]!.description}</p></div>
               </aside>
             </div>

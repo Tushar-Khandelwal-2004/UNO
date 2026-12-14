@@ -1,16 +1,12 @@
-import type { Metadata } from "next";
+import { pageMetadata } from "../seo";
 import { profile, repository } from "../landing-chrome";
 import { LegalPage, LegalSection } from "../landing-legal";
 
-export const metadata: Metadata = {
-  title: "Terms of Use | PlayUNO",
-  description: "Read the PlayUNO terms for guest games, acceptable use, and how to contact the project.",
-  alternates: { canonical: "https://playuno.xyz/terms" },
-};
+export const metadata = pageMetadata("/terms");
 
 export default function TermsPage() {
   return (
-    <LegalPage title="Terms of" accent="use">
+    <LegalPage path="/terms" title="Terms of" accent="use">
       <LegalSection title="Playing with" accent="friends">
         PlayUNO is a free browser game. You can create or join a room with a display name and a room code. No account or sign in is required. Share your room link or code with the people you want to invite.
       </LegalSection>

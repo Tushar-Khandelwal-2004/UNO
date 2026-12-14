@@ -1,0 +1,53 @@
+import { Article } from "../article";
+import { pageMetadata } from "../seo";
+
+const path = "/how-to-play-uno";
+export const metadata = pageMetadata(path);
+
+export default function Page() {
+  return (
+    <Article path={path} title="How to" accent="play Uno"
+      intro="Win a round of Uno by playing the last card in your hand before anyone else does. On your turn, match the color, number or symbol on the pile, play a Wild or draw.">
+      <section>
+        <h2 className="arcade-heading">Set up the table</h2>
+        <p className="arcade-body">You need 2 to 8 players. One person creates a private room and sends the invite to the others. If you are still trying to get everyone into the same lobby, follow the <a href="/play-uno-online-with-friends">room setup instructions</a> first.</p>
+        <p className="arcade-body">The host starts the round. PlayUNO deals seven cards to each player by default and turns over a number card in the middle. That card starts the discard pile. The pile beside it holds the cards you can draw. Look for the current player indicator before reaching for either pile.</p>
+        <p className="arcade-body">Imagine you sit between Jo and Mia. If the order starts with you, then Jo, then Mia, you normally get another turn after Mia. A Skip, a Reverse or a draw penalty can change who goes next. Watch the table even when you have just played.</p>
+      </section>
+      <section>
+        <h2 className="arcade-heading">Read the top card</h2>
+        <p className="arcade-body">Say the first card is a red 5. Drag a highlighted card from your hand onto the discard pile with your finger or mouse. Here are three different ways you could open.</p>
+        <ul className="arcade-body list-disc pl-6"><li>A red 9 matches the color. Jo now needs red, a 9 or a Wild.</li><li>A blue 5 matches the number. You have changed the color to blue without spending a Wild.</li><li>A red Skip matches the color and costs Jo a turn. Mia can now play a green Skip because the symbols match.</li></ul>
+        <p className="arcade-body">A green Reverse would fail on that red Skip. Both cards do something special, but their symbols differ. If the pile shows a Wild, look for the color the player picked. The color underneath the Wild no longer matters.</p>
+      </section>
+      <section>
+        <h2 className="arcade-heading">What happens when you draw</h2>
+        <p className="arcade-body">Suppose the pile shows a yellow 3 and you hold a blue 1 and a green 8. Take a card from the draw pile. Under the default rules, a red 6 ends your turn automatically because it matches neither yellow nor 3. You keep that card for later.</p>
+        <p className="arcade-body">Draw a yellow 6 instead and you have a choice. You can play it now or pass and keep it. You cannot keep tapping the pile to hunt for a better card. If you see several cards arrive on one draw, check whether the host enabled draw until playable or you picked up a penalty.</p>
+      </section>
+      <section>
+        <h2 className="arcade-heading">Five action cards in play</h2>
+        <p className="arcade-body"><strong>Skip.</strong> Play a blue Skip on a blue 4. Jo misses a turn and Mia plays next. This is especially useful when Jo has one card left. Check what color you are leaving for Mia before you commit.</p>
+        <p className="arcade-body"><strong>Reverse.</strong> Play a yellow Reverse on a yellow 8. With the same three seats, the order now runs from you to Mia to Jo. The new direction lasts until another Reverse changes it. Mia could play a red Reverse immediately and send the turn straight back to you.</p>
+        <p className="arcade-body"><strong>Draw Two.</strong> Play a green Draw Two on a green 6. With stacking off, Jo takes two cards and loses a turn. Mia plays on the green Draw Two. She can match green or put down another Draw Two, but Jo’s penalty has already been paid.</p>
+        <p className="arcade-body"><strong>Wild.</strong> You have a Wild and several blue numbers on a red pile. Play the Wild and choose blue. Jo can now play any blue card or a Wild. You may also choose red if you want to keep the current color.</p>
+        <p className="arcade-body"><strong>Wild Draw Four.</strong> On a red 8, play this card and choose yellow. Jo takes four and misses a turn under the default rules. Mia faces yellow. PlayUNO allows this move even if you hold a red card. There is no challenge step here.</p>
+      </section>
+      <section>
+        <h2 className="arcade-heading">Call Uno with two cards in hand</h2>
+        <p className="arcade-body">On your turn with two cards, tap UNO before playing the card that will leave you with one. Saying it on a voice call is fun, but only the button tells the game. If you forget, tap UNO as soon as you notice you have one card left.</p>
+        <p className="arcade-body">Another player can use Catch UNO while the missed call is available. If they get there first, you draw four cards by default. That leaves you with five in total. In a room with the smaller penalty, you would have three. Simply holding one card after a successful call gives opponents no penalty to claim.</p>
+      </section>
+      <section>
+        <h2 className="arcade-heading">Uno rules for two players</h2>
+        <p className="arcade-body">With just you and Jo, Reverse works like Skip. Both give you another turn. Draw Two and Wild Draw Four also bring the turn back to you when stacking is off. A plain Wild changes the color but still gives Jo the next move.</p>
+        <p className="arcade-body">Try this finish. The pile is red and you hold a red Reverse and a blue Reverse. Call Uno, play the red Reverse, then play the blue one on the matching symbol. You win without giving Jo a chance to change the color. Replace that blue Reverse with a blue 2 and the same plan fails because the 2 has no match.</p>
+      </section>
+      <section>
+        <h2 className="arcade-heading">Finish the round</h2>
+        <p className="arcade-body">The game checks for an empty hand as soon as you play. Your last card can be an action card. If you finish on a Wild, you still choose a color to submit the move. If you finish on a 7 with hand swaps enabled, the win takes priority over swapping.</p>
+        <p className="arcade-body">Two common mistakes are waiting for a turn after a plain Wild and assuming you can answer any draw penalty with another draw card. Before a rematch, check the <a href="/uno-house-rules">stacking and hand swap examples</a> so you know exactly which replies the room allows.</p>
+      </section>
+    </Article>
+  );
+}

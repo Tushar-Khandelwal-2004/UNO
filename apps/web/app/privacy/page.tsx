@@ -1,16 +1,12 @@
-import type { Metadata } from "next";
+import { pageMetadata } from "../seo";
 import { repository } from "../landing-chrome";
 import { LegalPage, LegalSection } from "../landing-legal";
 
-export const metadata: Metadata = {
-  title: "Privacy Policy | PlayUNO",
-  description: "Learn what PlayUNO stores to run guest games, when rooms are cleared, and how to contact the project about your data.",
-  alternates: { canonical: "https://playuno.xyz/privacy" },
-};
+export const metadata = pageMetadata("/privacy");
 
 export default function PrivacyPage() {
   return (
-    <LegalPage title="Your" accent="privacy">
+    <LegalPage path="/privacy" title="Your" accent="privacy">
       <LegalSection title="What we" accent="use">
         You can play without an account or sign in. The game uses the display name you enter and a random guest identifier to put you in a room and recognize you if you reconnect. Other players in your room can see your display name and preset quick messages. The server also uses room codes, settings, player connections, and game state to run the match.
       </LegalSection>
