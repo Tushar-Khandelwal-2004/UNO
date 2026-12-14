@@ -137,14 +137,28 @@ jobs:
       - run: npm run build:cloudflare --workspace @uno/web
       - run: npx playwright install --only-shell chromium
       - name: Deploy staging Workers
+        id: staging
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_STAGING_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
+          if [[ -z "$CLOUDFLARE_API_TOKEN" ]]; then
+            echo "::error::Set CLOUDFLARE_STAGING_API_TOKEN for both staging Workers. Production credentials are never used for previews."
+            exit 1
+          fi
           # Only the top-level Wrangler configs target staging.
-          npm run deploy:cloudflare --workspace @uno/realtime -- --name uno-realtime-staging
+          npm run deploy:cloudflare --workspace @uno/realtime -- --env="" --name uno-realtime-staging
           curl -fsS --retry 5 --retry-all-errors --max-time 15 -H "Origin: $PREVIEW_URL" "$NEXT_PUBLIC_REALTIME_URL/online" | jq -e '.playersOnline | type == "number"'
-          npm run deploy:cloudflare --workspace @uno/web -- --name uno-frontend-staging
+          npm run deploy:cloudflare --workspace @uno/web -- --env="" --name uno-frontend-staging
+      - name: Package the staging frontend for manual deployment
+        if: failure() && steps.staging.outcome == 'failure'
+        run: tar -C apps/web -czf staging-frontend.tar.gz .open-next
+      - uses: actions/upload-artifact@v4
+        if: failure() && steps.staging.outcome == 'failure'
+        with:
+          name: staging-frontend
+          path: staging-frontend.tar.gz
+          retention-days: 1
       - name: Verify multiplayer and publish the preview link
         run: |
           curl -fsS --retry 5 --retry-all-errors --max-time 15 "$PREVIEW_URL/" -o /dev/null
