@@ -36,7 +36,12 @@ jobs:
       - run: npm run build:packages
       - run: npm run typecheck
       - run: npm test
+      # Trusted PRs build in the preview job with the staging URL baked in.
       - run: npm run build:cloudflare --workspace @uno/web
+        if: >-
+          github.event_name != 'pull_request' ||
+          github.event.pull_request.head.repo.full_name != github.repository ||
+          github.actor == 'dependabot[bot]'
 
       - name: Check deployment credentials
         if: github.event_name != 'pull_request'
@@ -98,3 +103,51 @@ jobs:
             echo "::error::Expected HTTP 200 and x-opennext: 1 from the production homepage. Received HTTP $status. $ray"
             exit 1
           fi
+
+  preview:
+    needs: build
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: cloudflare-staging
+      url: https://uno-frontend-staging.uno-web.workers.dev
+    # The pair of staging Workers is shared across PRs.
+    concurrency:
+      group: cloudflare-staging
+      cancel-in-progress: false
+    env:
+      PREVIEW_URL: https://uno-frontend-staging.uno-web.workers.dev
+      NEXT_PUBLIC_REALTIME_URL: https://uno-realtime-staging.uno-web.workers.dev
+      NEXT_PUBLIC_REALTIME_TRANSPORT: websocket
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run build:packages
+      - run: npm run build:cloudflare --workspace @uno/web
+      - run: npx playwright install --only-shell chromium
+      - name: Deploy staging Workers
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          # Only the top-level Wrangler configs target staging.
+          npm run deploy:cloudflare --workspace @uno/realtime -- --name uno-realtime-staging
+          curl -fsS --retry 5 --retry-all-errors --max-time 15 -H "Origin: $PREVIEW_URL" "$NEXT_PUBLIC_REALTIME_URL/online" | jq -e '.playersOnline | type == "number"'
+          npm run deploy:cloudflare --workspace @uno/web -- --name uno-frontend-staging
+      - name: Verify multiplayer and publish the preview link
+        run: |
+          curl -fsS --retry 5 --retry-all-errors --max-time 15 "$PREVIEW_URL/" -o /dev/null
+          node scripts/preview-smoke.mjs
+          echo "### [Play the shared Cloudflare preview]($PREVIEW_URL)" >> "$GITHUB_STEP_SUMMARY"
+          echo "PR #${{ github.event.number }} at ${{ github.event.pull_request.head.sha }}. A later staging deployment replaces this preview." >> "$GITHUB_STEP_SUMMARY"
