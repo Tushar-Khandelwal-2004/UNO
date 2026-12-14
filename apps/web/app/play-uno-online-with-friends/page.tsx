@@ -12,18 +12,18 @@ export default function Page() {
       <section>
         <h2 className="arcade-heading">Pick one person to host</h2>
         <p className="arcade-body">If everyone presses Create room, everyone ends up at a different table. Choose one host before you begin. That person should open Quick start, type a display name and select Create room. The lobby shows the code for this particular room. Keep that tab open while everyone else joins.</p>
-        <p className="arcade-body"></p>
+          <Image src="/guide/create-room.webp" width={577} height={130} alt="Create room form with Alex entered as the display name" className="mt-4 h-auto max-w-full rounded-xl" />
         <p className="arcade-body">Use a name your friends will recognize when it appears beside a hand of cards. Each name needs to be distinct within the room. If two people want to play as Sam, changing the second name to SAM will still give a conflict. Try Sam B instead.</p>
       </section>
       <section>
         <h2 className="arcade-heading">Send a link or read out the code</h2>
-        <p className="arcade-body">undefined</p>
+          <Image src="/guide/copy-invite.webp" width={374} height={44} alt="PlayUNO room toolbar with the Copy invite button beside the room code" className="mt-4 h-auto max-w-full rounded-xl" />
         <p className="arcade-body">Choose Copy invite in the lobby and paste the link into your group chat. Send it privately because someone with the invite can try to join an open seat. If your chat contains links from previous games, pin the current one or send it with a short note identifying the host.</p>
         <p className="arcade-body">A code is handy when the group chat is on your phone but you want to play on a laptop. Read the six characters in two groups of three and say whether a character is a letter or a digit if it sounds ambiguous. Enter the whole code together without spaces.</p>
       </section>
       <section>
         <h2 className="arcade-heading">Join from your own device</h2>
-        <p className="arcade-body">undefined</p>
+          <Image src="/guide/join-on-mobile.webp" width={332} height={199} alt="Join room form on a phone with the room code filled from an invite link" className="mt-4 h-auto max-w-full rounded-xl" />
         <p className="arcade-body">Open the invite in the browser you plan to use for the whole game. The link fills in the room code. Enter your display name and select Join room. If you have a code instead, go to Quick start, choose Join and enter both your name and the code.</p>
         <p className="arcade-body">If a chat app opens links inside its own viewer, you can open the invite in your usual browser before joining. That way you know where to go if you need to return later. Once inside, compare the names in the lobby with the people on your call.</p>
       </section>
