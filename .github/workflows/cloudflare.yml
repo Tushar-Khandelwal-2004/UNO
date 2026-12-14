@@ -16,6 +16,8 @@ concurrency:
 
 jobs:
   build:
+    outputs:
+      preview: ${{ steps.preview.outputs.enabled }}
     if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -25,6 +27,20 @@ jobs:
       NEXT_PUBLIC_REALTIME_TRANSPORT: websocket
       WRANGLER_SEND_METRICS: 'false'
     steps:
+      - name: Check staging availability
+        id: preview
+        if: >-
+          github.event_name == 'pull_request' &&
+          github.event.pull_request.head.repo.full_name == github.repository &&
+          github.actor != 'dependabot[bot]'
+        env:
+          HAS_TOKEN: ${{ secrets.CLOUDFLARE_STAGING_API_TOKEN != '' }}
+        run: |
+          echo "enabled=$HAS_TOKEN" >> "$GITHUB_OUTPUT"
+          if [[ "$HAS_TOKEN" != true ]]; then
+            echo "::warning::Preview skipped. Configure CLOUDFLARE_STAGING_API_TOKEN and re-run all jobs."
+            echo "Staging was not updated. Set CLOUDFLARE_STAGING_API_TOKEN and re-run all jobs." >> "$GITHUB_STEP_SUMMARY"
+          fi
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
@@ -36,12 +52,9 @@ jobs:
       - run: npm run build:packages
       - run: npm run typecheck
       - run: npm test
-      # Trusted PRs build in the preview job with the staging URL baked in.
+      # When enabled, the preview job builds with the staging URL instead.
       - run: npm run build:cloudflare --workspace @uno/web
-        if: >-
-          github.event_name != 'pull_request' ||
-          github.event.pull_request.head.repo.full_name != github.repository ||
-          github.actor == 'dependabot[bot]'
+        if: steps.preview.outputs.enabled != 'true'
 
       - name: Check deployment credentials
         if: github.event_name != 'pull_request'
@@ -106,10 +119,7 @@ jobs:
 
   preview:
     needs: build
-    if: >-
-      github.event_name == 'pull_request' &&
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      github.actor != 'dependabot[bot]'
+    if: needs.build.outputs.preview == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment:

@@ -11,7 +11,7 @@ A real-time UNO game for 2–8 players on desktop and mobile browsers. Play as a
 3. Set the house rules in the lobby and select **Start game** when at least two players have joined.
 4. Match the top card by color, number, or symbol, or play a Wild. Draw if you need a card, call UNO when you’re down to one, and be the first to empty your hand.
 
-The table supports drag-and-drop card play, preset quick messages, and automatic reconnection after a temporary disconnect.
+The table supports drag-and-drop card play, emoji reactions, live chat, and automatic reconnection after a temporary disconnect.
 
 ### Room settings
 
@@ -65,6 +65,14 @@ npm run build
 ```
 
 Tests cover game rules, room settings, real-time behavior, and table layout. The [scripts](scripts) directory also contains real-time and settings smoke checks and a Playwright script for verifying the game table at different viewport sizes.
+
+## Pull request previews
+
+For branches in this repository targeting `main`, open **View deployment** on the PR's **cloudflare-staging** deployment or use the [shared preview](https://uno-frontend-staging.uno-web.workers.dev). Check the latest deployment's commit before testing. Each deployment replaces the shared frontend and realtime Workers, so another PR can change what you see at that URL. Staging has its own rooms and player counts.
+
+After the build checks pass, GitHub Actions deploys both Workers and runs [a browser test](scripts/preview-smoke.mjs) that creates a room, joins from a second browser session, and starts a game. Fork and Dependabot PRs run build checks only. Vercel Git deployments are limited to `main`.
+
+The preview job uses the repository�s `CLOUDFLARE_ACCOUNT_ID` and a separate `CLOUDFLARE_STAGING_API_TOKEN` with Workers Scripts edit access for `uno-frontend-staging` and `uno-realtime-staging`. Keep the production token scoped to production. If the staging token is missing, the workflow runs the build checks and warns that the preview was skipped. After adding the repository secret, re-run all jobs on the PR.
 
 ## Production deployment
 
