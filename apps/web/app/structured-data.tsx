@@ -10,7 +10,7 @@ export function HomeSchema() {
   const url = origin + "/";
   const creator = { "@id": url + "#creator" };
   return <Schema data={{ "@graph": [
-    { "@type": "WebSite", name: "PlayUNO", alternateName: ["Play Uno", "playuno.xyz"], url, creator },
+    { "@type": "WebSite", name: "PlayUNO", alternateName: ["Play UNO", "playuno.xyz"], url: origin, creator },
     { "@type": "Person", ...creator, name: "Tushar", sameAs: [profile.github, profile.x] },
     { "@type": "WebApplication", name: "PlayUNO", url, creator,
       description: pages["/"].description, applicationCategory: "GameApplication",

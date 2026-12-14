@@ -14,11 +14,11 @@ export const metadata: Metadata = {
   metadataBase: new URL(origin),
   icons: {
     icon: [
-      { url: "/favicon.ico", sizes: "48x48" },
+      { url: "/icon-48.png", type: "image/png", sizes: "48x48" },
       { url: "/brand/favicon.svg", type: "image/svg+xml", sizes: "any" },
-      ...[48, 96, 192].map(size => ({ url: "/icon-" + size + ".png", sizes: size + "x" + size, type: "image/png" })),
+      { url: "/favicon.ico", sizes: "16x16 32x32 48x48" },
     ],
-    apple: { url: "/apple-touch-icon.png", sizes: "180x180" },
+    apple: { url: "/apple-touch-icon.png", type: "image/png", sizes: "180x180" },
   },
 };
 
