@@ -1,14 +1,16 @@
 "use client";
 
+import { EmojiBurst } from "./EmojiBurst";
 import type { CSSProperties } from "react";
 import { useState } from "react";
 import type { PublicPlayer } from "@uno/protocol";
 
 export function OpponentSeat({ player, isTurn, compact, unoMissed, unoBubble, penaltyAmount, seatStyle, canManage, choosingSwap, bubblePosition, unoTagSide, onKick }: { player: PublicPlayer; isTurn: boolean; compact?: boolean; unoMissed: boolean; unoBubble: boolean; penaltyAmount?: number; seatStyle?: CSSProperties; canManage?: boolean; choosingSwap?: boolean; bubblePosition: "above" | "right" | "bottom-right" | "bottom-left"; unoTagSide: boolean; onKick?: (playerId: string) => void }) {
   const [menuOpen, setMenuOpen] = useState(false);
-  const bubble = penaltyAmount ? `+${penaltyAmount}` : unoBubble ? "UNO!" : player.reaction;
+  const bubble = penaltyAmount ? `+${penaltyAmount}` : unoBubble ? "UNO!" : null;
   return (
     <article data-layout-role="opponent-seat" data-opponent-seat data-seat-id={player.id} data-presented-count={player.cardCount} style={seatStyle} aria-label={`${player.displayName}, ${player.cardCount} cards${isTurn ? ", their turn" : ""}`} className="absolute left-1/2 top-1/2 z-20 w-max max-w-[125px] text-center transition-transform duration-300 ease-out motion-reduce:transition-none">
+      {player.reaction && <EmojiBurst key={player.reactionAt} emoji={player.reaction} nearTop={unoTagSide} />}
       {bubble ? <div data-layout-role="reaction-bubble" className={`absolute z-30 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-extrabold shadow-lg ${penaltyAmount ? "bg-red-600 text-white" : unoBubble ? "bg-uno-accent text-[#493600]" : "bg-black/80 text-white"} animate-[bubble-pop_180ms_ease-out_both] motion-reduce:animate-none ${penaltyAmount || bubblePosition === "above" ? "bottom-[calc(100%+4px)] left-1/2 -translate-x-1/2" : bubblePosition === "bottom-right" ? "left-[calc(100%+7px)] top-[60%]" : bubblePosition === "bottom-left" ? "right-[calc(100%+7px)] top-[60%]" : "left-[calc(100%+7px)] top-0"}`}>{bubble}</div> : null}
       <div className={`relative inline-flex max-w-full rounded-button border bg-[#121618]/95 text-left shadow-lg max-[700px]:flex-col max-[700px]:items-center max-[700px]:gap-0 max-[700px]:px-1 max-[700px]:py-1 ${compact ? "flex-col items-center gap-0 px-1 py-1" : "items-center gap-2 px-2 py-1"} ${isTurn ? "border-uno-accent" : "border-white/10"}`}>
         <span className={`relative grid shrink-0 place-items-center rounded-full border-2 border-[#1681e1] bg-[#7a4c31] font-extrabold text-white max-[700px]:h-7 max-[700px]:w-7 max-[700px]:text-[10px] ${compact ? "h-7 w-7 text-[10px]" : "h-9 w-9 text-sm"} ${isTurn ? "ring-2 ring-uno-accent animate-[turn-ring_1.4s_ease-out_infinite] motion-reduce:animate-none" : ""} ${!player.connected ? "grayscale opacity-55" : ""}`}>

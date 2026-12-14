@@ -16,6 +16,8 @@ import {
   callUnoSchema,
   createRoomSchema,
   joinRoomSchema,
+  chatSchema,
+  type ChatMessage,
   reactionSchema,
   roomSettingsSchema,
   targetPlayerSchema,
@@ -58,6 +60,7 @@ type RoomPlayer = {
   connected: boolean;
   unoCalled: boolean;
   reaction?: QuickMessage;
+  lastChatAt?: number;
   lastReactionAt?: number;
   reactionTimer?: TimeoutHandle;
   reactionEndsAt?: number;
@@ -151,6 +154,7 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
       cardCount: room.game?.players.find((candidate) => candidate.id === player.id)?.hand.length ?? 0,
       unoCalled: player.unoCalled,
       reaction: player.reaction,
+      reactionAt: player.reaction ? player.lastReactionAt : undefined,
     }));
     return {
       code: room.code,
@@ -631,14 +635,33 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
 
     socket.on("game:call-uno", (payload: unknown, ack: Ack) => handleCallUno(socket, payload, ack));
 
+    socket.on("chat:send", (payload: unknown, ack: Ack) => {
+      const room = roomForSocket(socket);
+      if (!room) return errorAck(ack, "NOT_IN_ROOM", "Join a room first.");
+      const player = ensureRoomPlayer(socket, room);
+      const parsed = chatSchema.safeParse(payload);
+      if (!player || room.status !== "in_game" || !parsed.success) {
+        return errorAck(ack, "INVALID_INPUT", "Enter a valid message during the game.");
+      }
+      const now = clock.now();
+      if (player.lastChatAt !== undefined && now - player.lastChatAt < 750) {
+        return errorAck(ack, "RATE_LIMITED", "Wait a moment before sending another message.");
+      }
+      player.lastChatAt = now;
+      transport.broadcast(room.code, "chat:message", {
+        playerId: player.id, displayName: player.displayName, text: parsed.data.text,
+      } satisfies ChatMessage);
+      ack({ ok: true, room: publicRoom(room) });
+    });
+
     socket.on("player:reaction", (payload: unknown, ack: Ack) => {
       const room = roomForSocket(socket);
       if (!room) return errorAck(ack, "NOT_IN_ROOM", "Join a room first.");
       const player = ensureRoomPlayer(socket, room);
       const parsed = reactionSchema.safeParse(payload);
-      if (!player || !parsed.success) return errorAck(ack, "INVALID_INPUT", "That quick message is not available.");
+      if (!player || !parsed.success) return errorAck(ack, "INVALID_INPUT", "That reaction is not available.");
       const now = clock.now();
-      if (player.lastReactionAt !== undefined && now - player.lastReactionAt < reactionCooldownMs) return errorAck(ack, "RATE_LIMITED", "Please wait before sending another quick message.");
+      if (player.lastReactionAt !== undefined && now - player.lastReactionAt < reactionCooldownMs) return errorAck(ack, "RATE_LIMITED", "Please wait before sending another reaction.");
       player.lastReactionAt = now;
       player.reaction = parsed.data.messageId;
       scheduleReaction(room, player, now + reactionDurationMs);

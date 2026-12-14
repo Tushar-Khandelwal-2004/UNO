@@ -8,7 +8,7 @@ export default function PrivacyPage() {
   return (
     <LegalPage path="/privacy" title="Your" accent="privacy">
       <LegalSection title="What we" accent="use">
-        You can play without an account or sign in. The game uses the display name you enter and a random guest identifier to put you in a room and recognize you if you reconnect. Other players in your room can see your display name and preset quick messages. The server also uses room codes, settings, player connections, and game state to run the match.
+        You can play without an account or sign in. The game uses the display name you enter and a random guest identifier to put you in a room and recognize you if you reconnect. Other players in your room can see your display name, emoji reactions and live chat messages. The server also uses room codes, settings, player connections, and game state to run the match.
       </LegalSection>
       <LegalSection title="In your" accent="browser">
         Your browser stores the guest identifier, room display names, the last room code, and your sound and vibration preferences in local storage. It briefly stores a notice if a host removes you. The other entries stay until replaced or cleared through your browser’s site data settings. PlayUNO’s app does not set cookies or load third-party analytics or advertising scripts.

@@ -19,7 +19,7 @@ const viewports = [
 ].filter(({ width, height }) => !process.env.UI_PROOF_VIEWPORT || process.env.UI_PROOF_VIEWPORT.split(",").includes(`${width}x${height}`));
 
 const runtime = createRealtimeServer({
-  reactionDurationMs: unoOnly ? 500 : 90_000,
+  reactionDurationMs: unoOnly ? 2500 : 90_000,
   reactionCooldownMs: 0,
   webOrigin: new URL(webUrl).origin,
   setTimeout: (callback, delay) => setTimeout(callback, delay).unref(),
@@ -58,7 +58,6 @@ async function newRoom(browser: Browser, viewport: Viewport, fakeClock = false, 
   await page.addInitScript((id) => localStorage.setItem("uno-guest-id", id), ids[0]);
   await page.goto(webUrl);
   await page.addStyleTag({ content: "nextjs-portal { display: none !important; }" });
-  await page.getByRole("button", { name: /Create room/ }).first().click();
   await page.getByLabel("Your name").fill(hostName);
   await page.getByRole("button", { name: "Create room", exact: true }).click();
   await expect(page.locator('[data-screen="lobby"]')).toBeVisible();
@@ -299,17 +298,17 @@ async function game(browser: Browser, playerCount: number) {
     state.currentColor = "red";
     state.drewThisTurn = false;
     await send(peers[0]!, "game:play", { cardId: play.id });
-    await send(peers[0]!, "player:reaction", { messageId: "Dang!" });
+    await send(peers[0]!, "player:reaction", { messageId: "😭" });
     await expect(page.getByText("UNO missed", { exact: true })).toBeVisible();
-    await expect(page.getByText("Dang!", { exact: true })).toBeVisible();
+    await expect(page.getByLabel("😭", { exact: true })).toBeVisible();
     for (const handSize of [7, 15, 25]) {
       if (handSize !== 7) {
         state.players[0]!.hand = fixtureHand.slice(0, handSize);
-        await send(peers[0]!, "player:reaction", { messageId: "Dang!" });
+        await send(peers[0]!, "player:reaction", { messageId: "😭" });
       }
       for (const size of viewports) {
         await expect(page.getByText("UNO missed", { exact: true })).toBeVisible();
-        await expect(page.getByText("Dang!", { exact: true })).toBeVisible();
+        await expect(page.getByLabel("😭", { exact: true })).toBeVisible();
         await capture(page, size, `game-${playerCount}p-hand-${handSize}.png`, "game", playerCount, handSize);
       }
     }
@@ -370,11 +369,30 @@ async function catchProof(browser: Browser, viewport: Viewport) {
     game.currentColor = "red";
     game.discardPile = [{ id: "catch-proof-top", color: "red", kind: "number", value: 5 }];
     await peers[0]!.getByTestId("chat-button").click();
-    await peers[0]!.getByRole("button", { name: "Nice!", exact: true }).click();
+    await peers[1]!.emulateMedia({ reducedMotion: "no-preference" });
+    await peers[0]!.getByRole("button", { name: "😄", exact: true }).click();
+    const burst = peers[1]!.getByRole("img", { name: "😄" });
+    await expect(burst.locator("span")).toHaveCount(10);
+    await expect.poll(() => burst.evaluate(node => node.getAnimations({ subtree: true }).length)).toBe(10);
+    await expect(host.getByRole("img", { name: "😄" }).locator("span:visible")).toHaveCount(1);
+    await peers[1]!.emulateMedia({ reducedMotion: "reduce" });
+    await peers[0]!.getByTestId("chat-button").click();
+    await peers[0]!.getByLabel("Message", { exact: true }).fill("Great turn!");
+    await peers[0]!.getByRole("button", { name: "Send", exact: true }).click();
+    await expect(host.getByRole("log")).toContainText("Great turn!");
+    const sender = peers[0]!;
+    for (const size of viewports) {
+      await sender.setViewportSize(size);
+      await expect(sender.getByRole("button", { name: "Send", exact: true })).toBeInViewport({ ratio: 1 });
+      await expect(sender.getByLabel("Close chat")).toBeInViewport({ ratio: 1 });
+    }
+    await sender.setViewportSize(viewport);
+    await sender.screenshot({ path: path.join(directory, "chat.png") });
+    await sender.getByLabel("Close chat").click();
     const hostButton = host.getByTestId("call-uno");
     await expect(hostButton).toBeEnabled();
     await expect(hostButton).toHaveText("Call UNO");
-    await expect(host.getByText("Nice!", { exact: true })).toHaveCount(0);
+    await expect(host.getByLabel("😄", { exact: true })).toHaveCount(0);
     const normal = await hostButton.boundingBox();
     assert(normal);
     assert(normal.height >= 44);
@@ -416,7 +434,7 @@ async function catchProof(browser: Browser, viewport: Viewport) {
     }
     await catchButton.click();
     await expect(host.locator("main")).toHaveAttribute("data-hand-size", "5");
-    await expect(host.getByText("+4", { exact: true })).toBeVisible();
+    await expect(host.getByTestId("my-seat").getByText("+4", { exact: true })).toBeVisible();
     await expect(host.getByText("UNO missed", { exact: true })).toHaveCount(0);
     await expect(catchButton).toHaveText("Call UNO");
     const result = { viewport: viewportName(viewport), width: normal.width, height: normal.height, unchangedPosition: true, labelFits: true, noVerticalScroll: true, caughtCards: 5 };

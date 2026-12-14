@@ -338,28 +338,39 @@ describe("realtime server authoritative rules", () => {
     expect(rejected.message).toContain("two cards");
   });
 
-  it("enforces the quick-message whitelist and one-second rate limit", async () => {
+  it("delivers trimmed chat with server-assigned identity and limits spam", async () => {
+    const { first, second } = await startMatch();
+    for (const text of ["   ", "x".repeat(161), "one\ntwo"]) {
+      expect((await emitAck(first, "chat:send", { text })).code).toBe("INVALID_INPUT");
+    }
+    const received = new Promise(resolve => second.once("chat:message", resolve));
+    expect((await emitAck(first, "chat:send", { text: "  hi  ", displayName: "Bob" })).ok).toBe(true);
+    expect((await emitAck(first, "chat:send", { text: "again" })).code).toBe("RATE_LIMITED");
+    expect(await received).toEqual({ playerId: "server-test-p1", displayName: "Alice", text: "hi" });
+  });
+
+  it("enforces the emoji whitelist and one-second rate limit", async () => {
     vi.useFakeTimers({ now: 0 });
     const match = await startMatch();
     const room = roomOf(match.runtime, match.roomCode);
     const player = room.players.find((candidate) => candidate.id === "server-test-p1")!;
 
-    const first = await emitAck(match.first, "player:reaction", { messageId: "Nice!" });
+    const first = await emitAck(match.first, "player:reaction", { messageId: "😄" });
     expect(first.ok).toBe(true);
-    expect(player.reaction).toBe("Nice!");
+    expect(player.reaction).toBe("😄");
 
-    const invalid = await emitAck(match.first, "player:reaction", { messageId: "Hello" });
+    const invalid = await emitAck(match.first, "player:reaction", { messageId: "Nice!" });
     expect(invalid.ok).toBe(false);
     expect(invalid.code).toBe("INVALID_INPUT");
 
-    const limited = await emitAck(match.first, "player:reaction", { messageId: "GG" });
+    const limited = await emitAck(match.first, "player:reaction", { messageId: "😂" });
     expect(limited.ok).toBe(false);
     expect(limited.code).toBe("RATE_LIMITED");
 
     vi.advanceTimersByTime(1_000);
-    const second = await emitAck(match.first, "player:reaction", { messageId: "GG" });
+    const second = await emitAck(match.first, "player:reaction", { messageId: "😂" });
     expect(second.ok).toBe(true);
-    expect(player.reaction).toBe("GG");
+    expect(player.reaction).toBe("😂");
 
     vi.advanceTimersByTime(3_000);
     expect(player.reaction).toBeUndefined();

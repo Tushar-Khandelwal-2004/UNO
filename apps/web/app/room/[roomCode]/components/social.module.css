@@ -1,0 +1,87 @@
+.burst {
+  position: absolute;
+  pointer-events: none;
+  z-index: 35;
+  bottom: 0;
+  left: 50%;
+  height: clamp(84px, 23dvh, 175px);
+}
+.burst[data-near-top="true"] {
+  height: 90px;
+  bottom: -40px;
+}
+.burst > span {
+  position: absolute;
+  bottom: 0;
+  height: 100%;
+  display: flex;
+  align-items: end;
+  filter: drop-shadow(0 2px 3px #0005);
+  animation: floatUp 1.55s ease-out both;
+}
+@keyframes floatUp {
+  0% { opacity: 0; transform: translate(-50%, 10%) scale(.65); }
+  18%, 60% { opacity: 1; }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--drift)), var(--rise)) rotate(12deg); }
+}
+.preview {
+  animation: linger 9s both;
+}
+@keyframes linger {
+  0%, 100% { opacity: 0; }
+  3%, 90% { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .burst > span { animation: linger 2s both; transform: translate(-50%, -24%); }
+  .burst > span:not(:first-child) { display: none; }
+}
+
+.panel, .feed {
+  position: absolute;
+  top: 64px;
+  right: 12px;
+  z-index: 39;
+  width: min(320px, 100% - 24px);
+  color: white;
+}
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: min(55dvh + 110px, 100dvh - 76px);
+  overflow-y: auto;
+  padding: 8px;
+  background: var(--color-uno-panel);
+  border: 1px solid #ffffff26;
+  border-radius: 16px;
+  box-shadow: 0 8px 32px #0006;
+  animation: openChat 160ms ease-out;
+}
+@keyframes openChat {
+  from { opacity: 0; transform: translateY(-5px); }
+}
+.feed {
+  width: min(310px, 42vw);
+  pointer-events: none;
+}
+.preview {
+  overflow-wrap: anywhere;
+  padding: 4px 8px;
+  margin-bottom: 3px;
+  background: #101619cf;
+  border-radius: 9px;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+@media (max-width: 600px), (max-height: 480px) {
+  .preview { font-size: 12px; }
+  .preview:nth-last-child(n+3) { display: none; }
+}
+@media (max-height: 480px) {
+  .panel, .feed { top: 52px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .panel { animation: none; }
+}

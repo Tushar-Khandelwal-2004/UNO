@@ -5,7 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { connectRealtime, getRealtimeCredential, realtimePlayerId, type RealtimeSocket } from "../../realtime-client";
 import type { Card } from "@uno/game-engine";
 import { checkLayout, type LayoutRect } from "@uno/game-engine/layoutGeometry";
-import type { GameNotice, PublicRoom, QuickMessage, RoomSettingsPatch } from "@uno/protocol";
+import type { GameNotice, PublicRoom, ChatMessage, RoomSettingsPatch } from "@uno/protocol";
 import { ActionBar } from "./components/ActionBar";
 import { AnimationLayer, type Flight } from "./components/AnimationLayer";
 import { ConnectionBanner } from "./components/ConnectionBanner";
@@ -15,7 +15,7 @@ import { Hand } from "./components/Hand";
 import { LobbyPanel } from "./components/LobbyPanel";
 import { OpponentSeat } from "./components/OpponentSeat";
 import { PlayerInfo } from "./components/PlayerInfo";
-import { QuickMessagePicker } from "./components/QuickMessagePicker";
+import { TableChat } from "./components/TableChat";
 import { ResultOverlay } from "./components/ResultOverlay";
 import { SwapPicker } from "./components/SwapPicker";
 import { Toast } from "./components/Toast";
@@ -70,6 +70,7 @@ export default function RoomPage() {
   const [hapticsSupported, setHapticsSupported] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [soundReady, setSoundReady] = useState(false);
+  const [messages, setMessages] = useState<(ChatMessage & { id: number })[]>([]);
   const [messageOpen, setMessageOpen] = useState(false);
   const [unoBubbles, setUnoBubbles] = useState<Record<string, number | undefined>>({});
   const [penalties, setPenalties] = useState<Record<string, number>>({});
@@ -246,6 +247,7 @@ export default function RoomPage() {
         setPendingWild(undefined);
         setKickCandidate(undefined);
         setMessageOpen(false);
+        setMessages([]);
         setPenalties({});
         setUnoBubbles({});
       }
@@ -347,6 +349,12 @@ export default function RoomPage() {
           setPendingLandings((current) => ({ ...current, [guest]: Math.max(0, (current[guest] ?? 0) - 1) }));
         },
       }), index * 120));
+    });
+    nextSocket.on("chat:message", (message: ChatMessage) => {
+      setMessages(previous => [
+        ...previous.slice(-49),
+        { ...message, id: (previous.at(-1)?.id ?? 0) + 1 },
+      ]);
     });
     nextSocket.on("game:notice", (nextNotice: GameNotice) => {
       showToast(nextNotice.text);
@@ -532,12 +540,15 @@ export default function RoomPage() {
 
   return <main data-screen={isGame ? "game" : "lobby"} data-players={room.players.length} data-hand-size={presentedHand.length} data-current-player={room.game?.currentPlayerId ?? ""} data-animation-phase={inputLocked ? "dealing" : "ready"} className="fixed inset-0 grid h-dvh min-h-0 grid-cols-[minmax(0,1fr)] grid-rows-[44px_minmax(0,1fr)] [@media(max-height:479px)]:grid-rows-[36px_minmax(0,1fr)] gap-2 overflow-hidden bg-uno-background p-2 text-uno-text">
     <TopBar room={room} onLeave={leaveRoom} hapticsSupported={hapticsSupported} hapticsEnabled={hapticsEnabled} onToggleHaptics={() => { const next = !hapticsEnabled; setHapticsEnabled(next); window.localStorage.setItem("uno-haptics-enabled", String(next)); }} soundEnabled={soundEnabled} onToggleSound={() => { const next = !soundEnabled; setSoundEnabled(next); window.localStorage.setItem("uno-sound-enabled", String(next)); }} onCopyInvite={copyInvite} />
+    {isGame && <TableChat messages={messages} open={messageOpen} onClose={() => setMessageOpen(false)}
+      onReact={messageId => emitWithRoom("player:reaction", { messageId })}
+      socket={socket} />}
     <ConnectionBanner disconnected={disconnected} recovered={recovered} />
     {room.status === "open" ? <section className="grid min-h-0 place-items-center overflow-hidden"><LobbyPanel room={room} isHost={player?.isHost ?? false} onStart={() => emitWithRoom("room:start")} onTransferHost={(playerId) => emitWithRoom("room:transfer-host", { playerId })} onKick={(playerId) => emitWithRoom("room:kick", { targetPlayerId: playerId })} onSettings={(patch) => emitWithRoom("room:settings", patch)} onCopy={copyInvite} /></section> : <section ref={tableRef} data-layout-role="game-content" style={{ "--card-width": `${cardWidth}px`, "--card-height": `${cardWidth * 1.47}px`, "--hand-height": `${cardWidth * 1.47 * handLayout.rows + (handLayout.rows - 1) * 4 + 12}px` } as CSSProperties} className="grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)_var(--hand-height)_44px] gap-1 overflow-hidden [@media(max-height:479px)_and_(orientation:landscape)]:grid-cols-[minmax(0,1fr)_106px] [@media(max-height:479px)_and_(orientation:landscape)]:grid-rows-[minmax(0,1fr)_var(--hand-height)]">
       <div data-layout-role="table" style={{ "--short-seat-rx": orderedPlayers.length >= 5 && orderedPlayers.length <= 7 ? "79cqh" : "96cqh" } as CSSProperties} className="relative min-h-0 [container-type:size] [--seat-inset:34px] [--seat-rx:min(39cqw,65cqh)] max-[520px]:[--seat-rx:min(41cqw,65cqh)] [@media(max-height:479px)_and_(orientation:landscape)]:[--seat-rx:min(43cqw,var(--short-seat-rx))] rounded-panel border border-white/10 bg-table-felt shadow-[inset_0_0_40px_rgb(0_0_0_/_25%)]">
         {orderedPlayers.slice(1).map((seatPlayer, index) => renderSeat(seatPlayer, index + 1))}
         <div className="absolute left-1/2 top-1/2 z-10 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-3"><div className="flex items-center gap-5 sm:gap-8"><DrawPile disabled={!canDraw} pulse={noMoves} pileRef={drawPileRef} onDraw={() => emitWithRoom(room.game?.drewThisTurn ? "game:pass" : "game:draw")} /><DiscardPile topCard={inputLocked || flyingDiscardId === topCard?.id ? undefined : topCard} currentColor={room.game?.currentColor} pendingDraw={room.game?.pendingDraw} targetRef={drag.dropTargetRef} pileRef={discardPileRef} active={drag.isDropActive || Boolean(drag.selectedCardId)} onClick={drag.dropSelectedCard} /></div><div ref={statusRef} data-layout-role="status-line" className={`flex items-center gap-2 whitespace-nowrap rounded-full bg-black/25 px-3 py-1.5 text-xs font-extrabold max-[520px]:gap-1 max-[520px]:px-2 max-[520px]:text-[10px] ${turnSeconds !== undefined && turnSeconds < 5 ? "text-red-300" : turnSeconds !== undefined && turnSeconds < 10 ? "text-uno-accent" : "text-white/85"}`}><strong className="max-w-48 truncate max-[520px]:max-w-[87px]">{isMyTurn ? "Your turn" : currentPlayer ? `${currentPlayer.displayName}’s turn` : "Waiting for a player"}</strong>{turnSeconds !== undefined ? <span data-testid="turn-countdown">{turnSeconds}s</span> : null}<span className="text-white/55">{room.game?.direction === 1 ? "↻" : "↺"}</span></div></div>
-        {player ? <div data-seat-id={guest} data-layout-role="my-seat" data-presented-count={inputLocked ? presentedCounts[guest] ?? 0 : presentedHand.length} className="absolute left-1/2 top-1/2 z-30 transition-transform duration-300 motion-reduce:transition-none" style={seatStyle(0)}><PlayerInfo name={playerName} cardCount={inputLocked ? presentedCounts[guest] ?? 0 : presentedHand.length} isMyTurn={room.game?.currentPlayerId === guest} reaction={player.reaction} unoCalled={player.unoCalled} unoMissed={missedPlayer?.id === guest} penaltyAmount={penalties[guest]} unoBubble={player.unoCalled && unoBubbles[guest] !== undefined} onChat={() => setMessageOpen((value) => !value)} />{messageOpen ? <QuickMessagePicker onChoose={(message: QuickMessage) => { emitWithRoom("player:reaction", { messageId: message }); setMessageOpen(false); }} /> : null}</div> : null}
+        {player ? <div data-seat-id={guest} data-layout-role="my-seat" data-presented-count={inputLocked ? presentedCounts[guest] ?? 0 : presentedHand.length} className="absolute left-1/2 top-1/2 z-30 transition-transform duration-300 motion-reduce:transition-none" style={seatStyle(0)}><PlayerInfo name={playerName} cardCount={inputLocked ? presentedCounts[guest] ?? 0 : presentedHand.length} isMyTurn={room.game?.currentPlayerId === guest} reaction={player.reaction} reactionAt={player.reactionAt} unoCalled={player.unoCalled} unoMissed={missedPlayer?.id === guest} penaltyAmount={penalties[guest]} unoBubble={player.unoCalled && unoBubbles[guest] !== undefined} onChat={() => setMessageOpen((value) => !value)} /></div> : null}
       </div>
       <section ref={handZoneRef} data-layout-role="hand-section" className="relative z-30 min-h-0 w-full"><Hand cards={sortedHand} layout={handLayout} drag={drag} legalCardIds={legalCardIds} isMyTurn={isMyTurn} /></section>
       <section data-layout-role="action-section" className="relative z-30 flex items-center [@media(max-height:479px)_and_(orientation:landscape)]:col-start-2 [@media(max-height:479px)_and_(orientation:landscape)]:row-span-2 [@media(max-height:479px)_and_(orientation:landscape)]:row-start-1"><ActionBar isMyTurn={isMyTurn} hasNoMoves={noMoves} drewThisTurn={Boolean(room.game?.drewThisTurn && isMyTurn)} canCallUno={canCallUno} unoMode={unoMode} offenderName={missedPlayer?.displayName} unoPending={unoPending} disabled={inputLocked || Boolean(pendingLandings[guest]) || Boolean(room.game?.pendingSwapPlayerId)} onDraw={() => emitWithRoom(room.game?.drewThisTurn && isMyTurn ? "game:pass" : "game:draw")} onCallUno={submitUno} /></section>
