@@ -3,7 +3,12 @@ import { LandingChrome } from "../../landing-chrome";
 
 export const metadata = { title: "Private room | PlayUNO", robots: { index: false, follow: false } };
 
-export default async function RoomLayout({ children, params }: LayoutProps<"/room/[roomCode]">) {
+type RoomLayoutProps = {
+  children: React.ReactNode;
+  params: Promise<{ roomCode: string }>;
+};
+
+export default async function RoomLayout({ children, params }: RoomLayoutProps) {
   if (roomCodeSchema.safeParse((await params).roomCode).success) return children;
   return (
     <LandingChrome>
