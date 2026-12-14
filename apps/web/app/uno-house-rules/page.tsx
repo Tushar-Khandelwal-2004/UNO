@@ -16,7 +16,7 @@ export default function Page() {
       <section>
         <h2 className="arcade-heading">Starting hand size</h2>
         <p className="arcade-body">Deal anywhere from five to ten cards per person. The setting applies to everyone. Five is a useful choice for a practice deal because a new player has fewer symbols to learn at once. Ten gives each player more possibilities to compare before deciding which color to leave on the pile.</p>
-        <p className="arcade-body">Suppose your first five cards are all red or blue numbers and the player before you puts down a green Skip that skips someone else. You would normally need to draw. If the host dealt a larger hand, you might also have a yellow Skip that lets you change the color immediately. A bigger hand means more cards to shed, but it can also save you from drawing early.</p>
+        <p className="arcade-body">Suppose your first five cards are all red or blue numbers and you face a green Skip on your first turn. You would normally need to draw. If the host dealt a larger hand, you might also have a yellow Skip that lets you change the color immediately. A bigger hand means more cards to shed, but it can also save you from drawing early.</p>
       </section>
       <section>
         <h2 className="arcade-heading">Turn timer</h2>
@@ -53,4 +53,3 @@ export default function Page() {
     </Article>
   );
 }
-

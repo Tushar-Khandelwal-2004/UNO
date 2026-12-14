@@ -67,4 +67,3 @@ export function pageMetadata(path: Path): Metadata {
     twitter: { title, description, card: "summary_large_image", images },
   };
 }
-
