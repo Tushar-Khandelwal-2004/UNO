@@ -381,8 +381,31 @@ async function catchProof(browser: Browser, viewport: Viewport) {
     await peers[0]!.getByRole("button", { name: "Send", exact: true }).click();
     await expect(host.getByRole("log")).toContainText("Great turn!");
     const sender = peers[0]!;
+    const feed = sender.getByRole("log", { name: "Live chat" });
+    await expect(sender.getByLabel("Table chat", { exact: true })).not.toContainText("Great turn!");
+    const post = (n: number) => runtime.io.to(code).emit("chat:message", {
+      playerId: ids[2], displayName: names[2], text: "Turn " + n,
+    });
+    for (let n = 2; n <= 8; n++) post(n);
+    await expect(feed.locator("p").last()).toHaveText("Casey Turn 8");
+    const atBottom = () => feed.evaluate(el => el.scrollHeight - el.scrollTop - el.clientHeight < 2);
+    await expect.poll(atBottom).toBe(true);
+    await feed.evaluate(el => el.scrollTop = 0);
+    await expect(feed.locator("p").first()).toBeInViewport();
+    post(9);
+    await expect(feed.locator("p").last()).toHaveText("Casey Turn 9");
+    await expect(feed.locator("p").first()).toBeInViewport();
+    await feed.evaluate(el => el.scrollTop = el.scrollHeight);
+    await expect.poll(atBottom).toBe(true);
+    post(10);
+    await expect(feed.locator("p").last()).toHaveText("Casey Turn 10");
+    await expect.poll(atBottom).toBe(true);
     for (const size of viewports) {
       await sender.setViewportSize(size);
+      await expect(feed).toBeInViewport({ ratio: 1 });
+      const box = await feed.boundingBox();
+      assert(box && box.y < 70 && size.width - box.x - box.width <= 16);
+      assert.equal(await feed.evaluate(el => el.clientHeight / parseFloat(getComputedStyle(el).lineHeight)), 5);
       await expect(sender.getByRole("button", { name: "Send", exact: true })).toBeInViewport({ ratio: 1 });
       await expect(sender.getByLabel("Close chat")).toBeInViewport({ ratio: 1 });
     }
