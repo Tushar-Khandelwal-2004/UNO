@@ -17,6 +17,15 @@ export default function Page() {
         <h2 className="arcade-heading">Before the deal</h2>
         <p className="arcade-body"><a href="/play-uno-online-with-friends">Play Uno online with friends</a> shows how to share an invite, join by code and reconnect to a match.</p>
       </section>
+      <section>
+        <h2 className="arcade-heading">Settle a question midgame</h2>
+        <ul className="arcade-body list-disc pl-6 space-y-3">
+          <li><a href="/how-to-play-uno#two-players">Who plays after a Reverse with two players?</a></li>
+          <li><a href="/uno-house-rules#stacking">Can you put a +4 on a +2?</a></li>
+          <li><a href="/uno-house-rules#seven-zero">Which way do hands move after a zero?</a></li>
+          <li><a href="/how-to-play-uno#call-uno">Can you call Uno after playing your second to last card?</a></li>
+        </ul>
+      </section>
     </Article>
   );
 }

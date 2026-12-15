@@ -76,7 +76,12 @@ async function check() {
     ...["room", "rooms", "api", "socket.io", "proof"].map(p => "Disallow: /" + p + "/")]) {
     assert(robots.toLowerCase().split(/\r?\n/).includes(rule.toLowerCase()), rule);
   }
-  const xml = await read("/sitemap.xml");
+  const sitemap = await request("/sitemap.xml");
+  assert.equal(sitemap.status, 200);
+  assert.match(sitemap.headers["content-type"], /^(application|text)\/xml\b/i);
+  assert(!sitemap.headers["x-robots-tag"]);
+  const xml = sitemap.body.toString();
+  assert.match(xml, /<urlset xmlns="http:\/\/www.sitemaps.org\/schemas\/sitemap\/0.9">/);
   const urls = matches(xml, /<loc>(.*?)<\/loc>/g);
   assert(urls.includes(origin + "/"));
   const dates = matches(xml, /<lastmod>(.*?)<\/lastmod>/g);
@@ -84,12 +89,16 @@ async function check() {
   assert.equal(dates.length, urls.length);
   assert(dates.every(d => Date.parse(d) <= Date.now()));
   const rows = [], links = new Map(), titles = new Set(), descriptions = new Set();
-  for (const url of urls) {
+  for (const [index, url] of urls.entries()) {
     const path = new URL(url).pathname;
     assert.equal(url, origin + path);
     const raw = await read(path);
     validateSchema(raw, path);
     const html = raw.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, "");
+    const updated = tags(html, "time").find(tag => tag.dateTime || tag.datetime);
+    if (updated) {
+      assert.equal(updated.dateTime || updated.datetime, dates[index].slice(0, 10), path + " has a stale revision date");
+    }
     const meta = Object.fromEntries(tags(html, "meta").map(m => [m.name || m.property, m.content]));
     const names = matches(html, /<title>(.*?)<\/title>/g);
     const title = names[0], desc = meta.description;
@@ -141,7 +150,7 @@ async function check() {
   assert(urls.includes(old.headers.location));
   const manifest = JSON.parse(await read("/manifest.webmanifest"));
   assert(manifest.name && manifest.short_name && manifest.theme_color && manifest.icons.length);
-  for (const path of ["/brand/favicon.svg", "/favicon.ico", "/apple-touch-icon.png", "/og.png", ...manifest.icons.map(i => i.src)]) {
+  for (const path of ["/brand/favicon.svg", "/favicon.ico", "/icon-48.png", "/apple-touch-icon.png", "/og.png", ...manifest.icons.map(i => i.src)]) {
     const asset = await request(path);
     assert.equal(asset.status, 200, path);
     assert(asset.headers["content-type"].startsWith("image/"), path);

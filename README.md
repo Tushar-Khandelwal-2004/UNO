@@ -1,17 +1,19 @@
-# UNO Multiplayer
+# PlayUNO
 
-A real-time UNO game for 2–8 players on desktop and mobile browsers. Play as a guest, invite friends with a link or room code, and choose your house rules before the game starts.
+A free multiplayer Uno game for 2 to 8 friends in a desktop or mobile browser. Join as a guest, share a private room and pick your house rules before the first deal.
 
-**[Play now at playuno.xyz](https://playuno.xyz)**
+**[PlayUNO at playuno.xyz](https://playuno.xyz/)** · [Join with a room code](https://playuno.xyz/#join)
 
 ## How to play
 
-1. Choose **Create room** and enter a display name.
+1. Enter a display name in **Quick start** and choose **Create room**.
 2. Select **Copy invite** and send the link to your friends. They can also choose **Join room** and enter the room code.
 3. Set the house rules in the lobby and select **Start game** when at least two players have joined.
-4. Match the top card by color, number, or symbol, or play a Wild. Draw if you need a card, call UNO when you’re down to one, and be the first to empty your hand.
+4. Match the top card by color, number, or symbol, or play a Wild. Tap **UNO** before playing down to one card. The first player to empty their hand wins.
 
 The table supports drag-and-drop card play, emoji reactions, live chat, and automatic reconnection after a temporary disconnect.
+
+If you are hosting a call, [set up a private table without showing your hand](https://playuno.xyz/play-uno-online-with-friends#google-meet). For a game with just one friend, [check who plays next after each action card](https://playuno.xyz/how-to-play-uno#two-players).
 
 ### Room settings
 
@@ -20,9 +22,11 @@ The table supports drag-and-drop card play, emoji reactions, live chat, and auto
 | Starting hand | 7 cards | Deal 5–10 cards per player |
 | Turn timer | 30 seconds | Off, 15, 30, 45, or 60 seconds |
 | UNO penalty | 4 cards | Draw 2 or 4 cards for missing UNO |
-| Stack draw cards | Off | Let Draw Two and Wild Draw Four build a penalty |
+| Stack draw cards | Off | Stack a Draw Two on a Draw Two or a Wild Draw Four on a Wild Draw Four |
 | Draw until playable | Off | Keep drawing until a playable card appears |
 | Seven and zero | Off | A 7 swaps hands with another player. A 0 rotates all hands. |
+
+See the [house rules guide](https://playuno.xyz/uno-house-rules) for examples of how penalties and swaps work.
 
 ## Local development
 

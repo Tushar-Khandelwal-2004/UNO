@@ -26,14 +26,15 @@ const rules = [
 ];
 
 const faq = [
-  ["Can we play with house rules?", "Yes. The host can enable stacking, seven and zero, or draw until playable in the lobby."],
-  ["Is PlayUNO affiliated with Mattel?", "No. Tushar built PlayUNO independently."],
-  ["Is PlayUNO free?", "Yes. You can create and join rooms for free."],
-  ["Do I need an account?", "You only need a display name. There’s no sign in or download."],
+  ["Can I play Uno online for free without signing in?", "Yes. Enter a display name to create or join a free PlayUNO room. You don’t need an account or a download."],
   ["How many people can play?", "Each room supports 2 to 8 players."],
+  ["Can two friends play Uno together?", <>Yes. Create a room, invite one friend and start when both names appear. With two players, Reverse works like Skip. See <a className="underline" href="/how-to-play-uno#two-players">who plays next with two players</a>.</>],
   ["Does it work on phones?", "Yes. Open PlayUNO in a browser on your phone, tablet, or computer."],
   ["How do I invite friends?", "Copy the invite link from your lobby, or share the room code so friends can join manually."],
-];
+  ["Can we chat while playing?", <>Yes. Use live text chat and emoji reactions at the table. For voice, follow the <a className="underline" href="/play-uno-online-with-friends#google-meet">Google Meet setup guide</a> to keep your cards private.</>],
+  ["Can we play with house rules?", <>Yes. The host can enable <a className="underline" href="/uno-house-rules#stacking">draw card stacking</a>, <a className="underline" href="/uno-house-rules#seven-zero">seven and zero</a>, or draw until playable in the lobby.</>],
+  ["Is PlayUNO affiliated with Mattel?", "No. Tushar built PlayUNO independently."],
+] as const;
 
 const facts = ["Free", "No sign in", "2 to 8 players", "Works on phones", "Host rules", "Catch UNO"];
 
@@ -45,7 +46,7 @@ export default function HomePage() {
         <section className="arcade-wrap arcade-hero" aria-labelledby="hero-title">
           <div className="arcade-hero-copy">
             <h1 id="hero-title" className="arcade-enter">Play UNO online <span>with friends<i aria-hidden="true" className="arcade-cursor" /></span></h1>
-            <p className="arcade-body arcade-enter [--enter-delay:100ms]">PlayUNO is a free browser game for 2 to 8 friends. Share a private room and play with no login.</p>
+            <p className="arcade-body arcade-enter [--enter-delay:100ms]">PlayUNO is a free multiplayer Uno game for 2 to 8 friends. Share a private room link and play in your browser with no login.</p>
             <div className="arcade-actions arcade-enter [--enter-delay:200ms]">
               <a href="#quick-start" data-entry-focus="create" className={primary}>Play now <span aria-hidden="true">↗</span></a>
               <a href="#join" className={ghost}>Join with a code</a>

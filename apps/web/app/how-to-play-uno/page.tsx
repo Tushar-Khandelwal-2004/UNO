@@ -8,6 +8,9 @@ export default function Page() {
   return (
     <Article path={path} title="How to" accent="play Uno"
       intro="Win a round of Uno by playing the last card in your hand before anyone else does. On your turn, match the color, number or symbol on the pile, play a Wild or draw.">
+      <nav aria-label="Rules by topic" className="arcade-body">
+        <a href="#action-cards">Action cards</a> · <a href="#call-uno">Calling Uno</a> · <a href="#two-players">Two player rules</a>
+      </nav>
       <section>
         <h2 className="arcade-heading">Set up the table</h2>
         <p className="arcade-body">You need 2 to 8 players. One person creates a private room and sends the invite to the others. If you are still trying to get everyone into the same lobby, follow the <a href="/play-uno-online-with-friends">room setup instructions</a> first.</p>
@@ -25,7 +28,7 @@ export default function Page() {
         <p className="arcade-body">Suppose the pile shows a yellow 3 and you hold a blue 1 and a green 8. Take a card from the draw pile. Under the default rules, a red 6 ends your turn automatically because it matches neither yellow nor 3. You keep that card for later.</p>
         <p className="arcade-body">Draw a yellow 6 instead and you have a choice. You can play it now or pass and keep it. You cannot keep tapping the pile to hunt for a better card. If you see several cards arrive on one draw, check whether the host enabled draw until playable or you picked up a penalty.</p>
       </section>
-      <section>
+      <section id="action-cards" tabIndex={-1}>
         <h2 className="arcade-heading">Five action cards in play</h2>
         <p className="arcade-body"><strong>Skip.</strong> Play a blue Skip on a blue 4. Jo misses a turn and Mia plays next. This is especially useful when Jo has one card left. Check what color you are leaving for Mia before you commit.</p>
         <p className="arcade-body"><strong>Reverse.</strong> Play a yellow Reverse on a yellow 8. With the same three seats, the order now runs from you to Mia to Jo. The new direction lasts until another Reverse changes it. Mia could play a red Reverse immediately and send the turn straight back to you.</p>
@@ -33,14 +36,33 @@ export default function Page() {
         <p className="arcade-body"><strong>Wild.</strong> You have a Wild and several blue numbers on a red pile. Play the Wild and choose blue. Jo can now play any blue card or a Wild. You may also choose red if you want to keep the current color.</p>
         <p className="arcade-body"><strong>Wild Draw Four.</strong> On a red 8, play this card and choose yellow. Jo takes four and misses a turn under the default rules. Mia faces yellow. PlayUNO allows this move even if you hold a red card. There is no challenge step here.</p>
       </section>
-      <section>
+      <section id="call-uno" tabIndex={-1}>
         <h2 className="arcade-heading">Call Uno with two cards in hand</h2>
         <p className="arcade-body">On your turn with two cards, tap UNO before playing the card that will leave you with one. Saying it on a voice call is fun, but only the button tells the game. If you forget, tap UNO as soon as you notice you have one card left.</p>
         <p className="arcade-body">Another player can use Catch UNO while the missed call is available. If they get there first, you draw four cards by default. That leaves you with five in total. In a room with the smaller penalty, you would have three. Simply holding one card after a successful call gives opponents no penalty to claim.</p>
       </section>
-      <section>
+      <section id="two-players" tabIndex={-1}>
         <h2 className="arcade-heading">Uno rules for two players</h2>
-        <p className="arcade-body">With just you and Jo, Reverse works like Skip. Both give you another turn. Draw Two and Wild Draw Four also bring the turn back to you when stacking is off. A plain Wild changes the color but still gives Jo the next move.</p>
+        <p className="arcade-body">With two players, Reverse works like Skip. If you play either one, you get another turn. You still need a legal match for your next card.</p>
+        <table className="arcade-body w-full text-left">
+          <caption className="text-left pb-3">Who plays next when you face Jo with the default rules?</caption>
+          <thead><tr className="border-b border-white/40"><th scope="col" className="pr-4">You play</th><th scope="col">What happens next</th></tr></thead>
+          <tbody>
+            {[
+              ["Number", "Jo plays on that color or number, or uses a Wild."],
+              ["Skip or Reverse", "Jo misses a turn. You play again."],
+              ["Draw Two", "Jo draws two. You play again."],
+              ["Wild", "You pick a color. Jo plays next."],
+              ["Wild Draw Four", "You pick a color. Jo draws four. You play again."],
+            ].map(([card, effect]) => (
+              <tr className="border-b border-white/20 align-top" key={card}>
+                <th scope="row" className="py-2 pr-4">{card}</th>
+                <td className="py-2">{effect}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="arcade-body">If you enable <a href="/uno-house-rules#stacking">stacking</a>, Jo can answer your Draw Two with another Draw Two. Now you face four cards. If you take them, Jo gets the next turn.</p>
         <p className="arcade-body">Try this finish. The pile is red and you hold a red Reverse and a blue Reverse. Call Uno, play the red Reverse, then play the blue one on the matching symbol. You win without giving Jo a chance to change the color. Replace that blue Reverse with a blue 2 and the same plan fails because the 2 has no match.</p>
       </section>
       <section>

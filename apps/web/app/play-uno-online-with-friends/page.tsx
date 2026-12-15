@@ -1,5 +1,6 @@
 import Image from "next/image";
 import { Article } from "../article";
+import { ghost, primary } from "../landing-styles";
 import { pageMetadata } from "../seo";
 
 const path = "/play-uno-online-with-friends";
@@ -9,6 +10,13 @@ export default function Page() {
   return (
     <Article path={path} title="Play Uno online" accent="with friends"
       intro="Create one free private room for 2 to 8 players and share the invite link or six character code with your friends. Everyone joins in a browser on a phone or computer without creating an account.">
+      <div className="arcade-actions mt-5">
+        <a className={primary} href="/#quick-start">Create a room</a>
+        <a className={ghost} href="/#join">Join with a code</a>
+      </div>
+      <nav aria-label="Room help" className="arcade-body">
+        <a href="#google-meet">Playing on Google Meet</a> · <a href="#rejoin">Rejoining a game</a>
+      </nav>
       <section>
         <h2 className="arcade-heading">Pick one person to host</h2>
         <p className="arcade-body">If everyone presses Create room, everyone ends up at a different table. Choose one host before you begin. That person should open Quick start, type a display name and select Create room. The lobby shows the code for this particular room. Keep that tab open while everyone else joins.</p>
@@ -32,13 +40,22 @@ export default function Page() {
         <p className="arcade-body">The host can open Rules while everyone gathers. Ask whether the group expects to stack draw cards and whether a seven should swap hands. Both options start off. If someone has only played with a physical deck, explain the <a href="/uno-house-rules">house rules and penalty choices</a> before changing them.</p>
         <p className="arcade-body">For a first round on phones, try a longer timer so people have time to find the draw pile and the color picker. With two people you can already start. If you expect four, wait until all four names appear. A new player cannot take an empty seat once the match begins.</p>
       </section>
-      <section>
-        <h2 className="arcade-heading">Play together on a voice call</h2>
-        <p className="arcade-body">Keep your usual call running alongside the game. On a phone, return to the browser after you join the call so the table stays visible. On a computer, avoid sharing your whole screen unless you want everyone to see your cards.</p>
-        <ul className="arcade-body list-disc pl-6"><li>Let the host announce the chosen rules once everyone is listening.</li><li>Use names when reminding someone that it is their turn. A Reverse can change who was expecting to play.</li><li>Press the UNO button even if you shout Uno into the microphone. The call and the game are separate.</li></ul>
-        <p className="arcade-body">For the first move, drag a highlighted card onto the middle pile. If you cannot find a match, draw. Keep the <a href="/how-to-play-uno">turn and action card guide</a> handy for questions about playing after a draw.</p>
+      <section id="google-meet" tabIndex={-1}>
+        <h2 className="arcade-heading">How to play Uno on Google Meet</h2>
+        <p className="arcade-body">Use Meet for the call and open PlayUNO in a separate browser tab for the cards. Each player needs their own view of the table. Sharing the host’s screen would reveal their hand.</p>
+        <ol className="arcade-body list-decimal pl-6">
+          <li>One person creates the room. If only your players are on the call, paste the invite into the meeting chat. Otherwise send it privately.</li>
+          <li>Each friend opens the link and joins with a display name. If the call is on a laptop and you want to play on your phone, type the code on the phone instead.</li>
+          <li>Check the lobby names against the call before starting. Keep the game visible so you can see whose turn it is after a Reverse.</li>
+        </ol>
+        <p className="arcade-body">Even if everyone on the call hears you shout Uno, tap UNO in the game before playing down to one card.</p>
       </section>
       <section>
+        <h2 className="arcade-heading">Playing without a call</h2>
+        <p className="arcade-body">Use the table chat during play for short messages like “One more round?” or send an emoji reaction. Everyone in the room can see what you send. Save any hints about your hand until after the round.</p>
+        <p className="arcade-body">For the first move, drag a highlighted card onto the middle pile. If you cannot find a match, draw. Keep the <a href="/how-to-play-uno">turn and action card guide</a> handy for questions about playing after a draw.</p>
+      </section>
+      <section id="rejoin" tabIndex={-1}>
         <h2 className="arcade-heading">Get back after a disconnect</h2>
         <p className="arcade-body">If the connection drops, give the open game a chance to reconnect. If you closed the tab, reopen the room in the same browser and profile on the same device. PlayUNO uses a guest identifier stored in that browser to recognize your seat. Typing the same name on another computer does not restore it.</p>
         <p className="arcade-body">Avoid clearing site data while trying to return. The host role can move to another player if the host disconnects, so check who has the controls when you get back. If everyone leaves, the room can expire. Ask for a fresh invite if it is gone.</p>
