@@ -30,7 +30,7 @@ const faq = [
   ["How many people can play?", "Each room supports 2 to 8 players."],
   ["Can two friends play Uno together?", <>Yes. Create a room, invite one friend and start when both names appear. With two players, Reverse works like Skip. See <a className="underline" href="/how-to-play-uno#two-players">who plays next with two players</a>.</>],
   ["Does it work on phones?", "Yes. Open PlayUNO in a browser on your phone, tablet, or computer."],
-  ["How do I invite friends?", "Copy the invite link from your lobby, or share the room code so friends can join manually."],
+  ["How do I invite friends?", <>Copy the invite link from your lobby or share the six character code. If a friend gets stuck, see <a className="underline" href="/play-uno-online-with-friends#join-help">how to fix room join problems</a>.</>],
   ["Can we chat while playing?", <>Yes. Use live text chat and emoji reactions at the table. For voice, follow the <a className="underline" href="/play-uno-online-with-friends#google-meet">Google Meet setup guide</a> to keep your cards private.</>],
   ["Can we play with house rules?", <>Yes. The host can enable <a className="underline" href="/uno-house-rules#stacking">draw card stacking</a>, <a className="underline" href="/uno-house-rules#seven-zero">seven and zero</a>, or draw until playable in the lobby.</>],
   ["Is PlayUNO affiliated with Mattel?", "No. Tushar built PlayUNO independently."],
