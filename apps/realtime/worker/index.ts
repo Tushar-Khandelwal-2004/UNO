@@ -243,7 +243,9 @@ export class UnoRoom extends DurableObject<Env> {
           (earliest, timer) => earliest === null ? timer.when : Math.min(earliest, timer.when),
           this.presenceRetryAt ?? null,
         );
-        if (next !== this.deadline) {
+        // An earlier alarm can wake us up without firing any superseded timers.
+        // Keep it to avoid a storage write every time a move pushes the turn deadline back.
+        if (next !== this.deadline && (next === null || this.deadline === null || next < this.deadline)) {
           if (next === null) await this.ctx.storage.deleteAlarm();
           else await this.ctx.storage.setAlarm(next);
           this.deadline = next;
