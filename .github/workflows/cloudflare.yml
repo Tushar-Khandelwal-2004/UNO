@@ -117,6 +117,12 @@ jobs:
             exit 1
           fi
 
+      - name: Verify the deployed sitemap
+        if: steps.release.outputs.current == 'true'
+        run: |
+          ./node_modules/.bin/tsx -e "import sitemap from './apps/web/app/sitemap'; console.log(JSON.stringify(sitemap()))" |
+            python3 scripts/verify_sitemap.py
+
   preview:
     needs: build
     if: needs.build.outputs.preview == 'true'
