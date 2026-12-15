@@ -1,4 +1,5 @@
 import { Breadcrumbs } from "./structured-data";
+import { UpdatedDate } from "./article";
 import type { ReactNode } from "react";
 import { LandingChrome } from "./landing-chrome";
 
@@ -8,7 +9,7 @@ export function LegalPage({ path, title, accent, children }: { path: "/privacy" 
       <main className="arcade-legal">
         <Breadcrumbs path={path} />
         <h1 className="arcade-heading">{title} <span>{accent}</span></h1>
-        <p className="arcade-body">Last updated <time dateTime="2026-12-07">7 December 2026</time>.</p>
+        <p className="arcade-body">Last updated <UpdatedDate path={path} />.</p>
         <p className="arcade-body">This is a plain language summary. It is not legal advice.</p>
         {children}
       </main>
