@@ -15,13 +15,13 @@ export default function Page() {
         <a className={ghost} href="/#join">Join with a code</a>
       </div>
       <nav aria-label="Room help" className="arcade-body">
-        <a href="#google-meet">Playing on Google Meet</a> · <a href="#rejoin">Rejoining a game</a>
+        <a href="#google-meet">Playing on Google Meet</a> · <a href="#join-help">Trouble joining</a> · <a href="#rejoin">Rejoining a game</a>
       </nav>
       <section>
         <h2 className="arcade-heading">Pick one person to host</h2>
         <p className="arcade-body">If everyone presses Create room, everyone ends up at a different table. Choose one host before you begin. That person should open Quick start, type a display name and select Create room. The lobby shows the code for this particular room. Keep that tab open while everyone else joins.</p>
           <Image src="/guide/create-room.webp" width={577} height={130} alt="Create room form with Alex entered as the display name" className="mt-4 h-auto max-w-full rounded-xl" />
-        <p className="arcade-body">Use a name your friends will recognize when it appears beside a hand of cards. Each name needs to be distinct within the room. If two people want to play as Sam, changing the second name to SAM will still give a conflict. Try Sam B instead.</p>
+        <p className="arcade-body">Use a name your friends will recognize beside your cards. Each name needs to be distinct within the room. PlayUNO treats Sam and SAM as the same name.</p>
       </section>
       <section>
         <h2 className="arcade-heading">Send a link or read out the code</h2>
@@ -60,9 +60,26 @@ export default function Page() {
         <p className="arcade-body">If the connection drops, give the open game a chance to reconnect. If you closed the tab, reopen the room in the same browser and profile on the same device. PlayUNO uses a guest identifier stored in that browser to recognize your seat. Typing the same name on another computer does not restore it.</p>
         <p className="arcade-body">Avoid clearing site data while trying to return. The host role can move to another player if the host disconnects, so check who has the controls when you get back. If everyone leaves, the room can expire. Ask for a fresh invite if it is gone.</p>
       </section>
-      <section>
-        <h2 className="arcade-heading">When someone cannot join</h2>
-        <p className="arcade-body">Check the code against the current lobby first. If all eight seats are taken, a ninth person needs another table. If a friend arrived after the deal, finish the round together and arrange the next lobby before starting again.</p>
+      <section id="join-help" tabIndex={-1}>
+        <h2 className="arcade-heading">Why can’t I join my friend’s Uno room?</h2>
+        <dl className="arcade-body space-y-4">
+          <div>
+            <dt className="font-bold">The room code doesn’t work</dt>
+            <dd>Ask the host to copy a fresh invite from the current lobby. If you <a href="/#join">join with a code</a>, enter all six characters without spaces. Capitalization doesn’t matter. If the room has expired, the host needs to create another one.</dd>
+          </div>
+          <div>
+            <dt className="font-bold">My name is rejected</dt>
+            <dd>Use 1 to 20 characters. Letters, numbers, spaces, underscores and hyphens work. Leave out emoji. If Sam is taken, try Sam B.</dd>
+          </div>
+          <div>
+            <dt className="font-bold">Both tabs show the same hand</dt>
+            <dd>Two tabs in the same browser profile share a guest seat. Have the second player open the invite on their own device so each of you can keep your cards private.</dd>
+          </div>
+          <div>
+            <dt className="font-bold">The match has started or the room is full</dt>
+            <dd>If you were already playing, <a href="#rejoin">return to your seat</a>. New players can join the same lobby after someone wins and before the host deals again, provided a seat is free. Eight players fill the room.</dd>
+          </div>
+        </dl>
       </section>
     </Article>
   );

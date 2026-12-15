@@ -16,6 +16,7 @@ export default function Page() {
       <section>
         <h2 className="arcade-heading">Before the deal</h2>
         <p className="arcade-body"><a href="/play-uno-online-with-friends">Play Uno online with friends</a> shows how to share an invite, join by code and reconnect to a match.</p>
+        <p className="arcade-body"><a href="/play-uno-online-with-friends#join-help">Trouble joining a room?</a> Check the code, choose a valid name or find out why two tabs show the same hand.</p>
       </section>
       <section>
         <h2 className="arcade-heading">Settle a question midgame</h2>

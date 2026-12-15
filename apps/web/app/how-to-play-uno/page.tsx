@@ -45,7 +45,7 @@ export default function Page() {
         <h2 className="arcade-heading">Uno rules for two players</h2>
         <p className="arcade-body">With two players, Reverse works like Skip. If you play either one, you get another turn. You still need a legal match for your next card.</p>
         <table className="arcade-body w-full text-left">
-          <caption className="text-left pb-3">Who plays next when you face Jo with the default rules?</caption>
+          <caption className="text-left pb-3">Who plays next under the default rules if you still have cards left?</caption>
           <thead><tr className="border-b border-white/40"><th scope="col" className="pr-4">You play</th><th scope="col">What happens next</th></tr></thead>
           <tbody>
             {[
@@ -67,7 +67,7 @@ export default function Page() {
       </section>
       <section>
         <h2 className="arcade-heading">Finish the round</h2>
-        <p className="arcade-body">The game checks for an empty hand as soon as you play. Your last card can be an action card. If you finish on a Wild, you still choose a color to submit the move. If you finish on a 7 with hand swaps enabled, the win takes priority over swapping.</p>
+        <p className="arcade-body">Your last card can be an action card. In PlayUNO, playing your last card ends the round immediately. If you go out on a Draw Two, Jo draws nothing and cannot stack another Draw Two. A final 7 wins before any hand swap. For a Wild, you still need to choose a color to complete the move.</p>
         <p className="arcade-body">Two common mistakes are waiting for a turn after a plain Wild and assuming you can answer any draw penalty with another draw card. Before a rematch, check the <a href="/uno-house-rules">stacking and hand swap examples</a> so you know exactly which replies the room allows.</p>
       </section>
     </Article>
