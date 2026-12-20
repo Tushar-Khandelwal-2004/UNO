@@ -1,11 +1,14 @@
 "use client";
 
+import { CharacterFace, characterFor } from "./CharacterFace";
+
 import { useState } from "react";
-import type { PublicRoom, RoomSettings, RoomSettingsPatch } from "@uno/protocol";
+import { CharacterEditor } from "./CharacterEditor";
+import type { Character, PublicPlayer, PublicRoom, RoomSettings, RoomSettingsPatch } from "@uno/protocol";
 
 const FALLBACK_SETTINGS: RoomSettings = { startingHand: 7, turnSeconds: 30, stackDrawCards: false, unoPenaltyCards: 4, drawUntilPlayable: false, sevenZero: false };
 
-export function LobbyPanel({ room, isHost, onStart, onTransferHost, onKick, onSettings, onCopy }: { room: PublicRoom; isHost: boolean; onStart: () => void; onTransferHost: (playerId: string) => void; onKick: (playerId: string) => void; onSettings: (patch: RoomSettingsPatch) => void; onCopy: () => void }) {
+export function LobbyPanel({ player, onCharacter, room, isHost, onStart, onTransferHost, onKick, onSettings, onCopy }: { player: PublicPlayer | undefined; onCharacter: (face: Character) => void; room: PublicRoom; isHost: boolean; onStart: () => void; onTransferHost: (playerId: string) => void; onKick: (playerId: string) => void; onSettings: (patch: RoomSettingsPatch) => void; onCopy: () => void }) {
   const [rulesOpen, setRulesOpen] = useState(false);
   const [menuPlayerId, setMenuPlayerId] = useState<string>();
   const [confirmKick, setConfirmKick] = useState<string>();
@@ -19,7 +22,9 @@ export function LobbyPanel({ room, isHost, onStart, onTransferHost, onKick, onSe
         <h1 className="m-0 text-xl font-extrabold tracking-tight">Room lobby</h1>
         {room.lastWinner ? <p role="status" className="m-0 text-xs font-extrabold text-uno-accent">{room.lastWinner.displayName} won the last game</p> : null}
       </div>
-      <div className="flex items-center justify-center gap-3 text-xs text-uno-muted"><span className="font-extrabold uppercase tracking-[.12em]">Room code</span><strong className="text-xl tracking-[.16em] text-white">{room.code}</strong><button type="button" onClick={onCopy} className="rounded-full bg-white/10 px-3 py-1.5 text-xs font-extrabold text-white hover:bg-white/20">Copy</button></div>
+      <div className="relative flex items-center justify-center gap-2 text-xs text-uno-muted sm:gap-3"><span className="hidden font-extrabold uppercase tracking-[.12em] min-[420px]:inline">Room code</span><strong className="text-xl tracking-[.16em] text-white">{room.code}</strong><button type="button" onClick={onCopy} className="rounded-full bg-white/10 px-3 py-1.5 text-xs font-extrabold text-white hover:bg-white/20">Copy</button>
+        {player && <CharacterEditor face={characterFor(player)} onSave={onCharacter} />}
+      </div>
       <div className="grid min-h-0 grid-rows-[auto_minmax(0,1fr)] gap-2 text-left">
         <div className="flex gap-2" aria-label="Lobby views">
           <button type="button" aria-pressed={!rulesOpen} onClick={() => setRulesOpen(false)} className="rounded-button bg-white/10 px-3 py-1 text-sm font-bold aria-pressed:bg-white/20">Players</button>
@@ -32,7 +37,7 @@ export function LobbyPanel({ room, isHost, onStart, onTransferHost, onKick, onSe
               const menuOpen = menuPlayerId === player.id && isHost && !player.isHost;
               return <div key={player.id} className="relative">
               <div data-player-row={player.id} aria-expanded={isHost && !player.isHost ? menuOpen : undefined} role={isHost && !player.isHost ? "button" : undefined} tabIndex={isHost && !player.isHost ? 0 : undefined} onClick={() => isHost && !player.isHost && setMenuPlayerId(menuOpen ? undefined : player.id)} onKeyDown={(event) => { if ((event.key === "Enter" || event.key === " ") && isHost && !player.isHost) { event.preventDefault(); setMenuPlayerId(menuOpen ? undefined : player.id); } }} className={`relative grid min-h-9 grid-cols-[28px_minmax(0,1fr)_auto] items-center gap-2 rounded-button border px-2 ${menuOpen ? "border-uno-accent bg-uno-accent/10" : "border-white/10 bg-black/15"}`}>
-                <span className={`grid h-7 w-7 place-items-center rounded-full border-2 border-[#1681e1] bg-[#7a4c31] text-xs font-extrabold text-white ${player.connected ? "" : "grayscale opacity-55"}`}>{player.displayName.slice(0, 1).toUpperCase()}</span>
+                <span className={`grid h-7 w-7 place-items-center rounded-full shrink-0 text-xs font-extrabold text-white ${player.connected ? "" : "grayscale opacity-55"}`}><CharacterFace face={characterFor(player)} /></span>
                 <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-xs font-extrabold text-white">{player.displayName}</span>
                 <span className="text-[10px] font-extrabold uppercase text-uno-muted">{player.isHost ? "Host" : player.connected ? "Ready" : "Offline"}</span>
               </div>

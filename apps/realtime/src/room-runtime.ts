@@ -13,6 +13,8 @@ import {
   type GameState,
 } from "@uno/game-engine";
 import {
+  characterSchema,
+  type Character,
   callUnoSchema,
   createRoomSchema,
   joinRoomSchema,
@@ -54,6 +56,7 @@ export type RealtimeServerOptions = {
 };
 
 type RoomPlayer = {
+  character?: Character;
   id: string;
   socketId: string;
   displayName: string;
@@ -149,6 +152,7 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
     const players: PublicPlayer[] = room.players.map((player) => ({
       id: player.id,
       displayName: player.displayName,
+      character: player.character,
       isHost: player.id === room.hostId,
       connected: player.connected,
       cardCount: room.game?.players.find((candidate) => candidate.id === player.id)?.hand.length ?? 0,
@@ -368,13 +372,13 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
     }
   }
 
-  function createRoom(socket: RoomSocket, displayName: string): Room {
+  function createRoom(socket: RoomSocket, displayName: string, character?: Character): Room {
     const id = guestId(socket);
     const room: Room = {
       code: fixedCode ?? randomRoomCode(),
       status: "open",
       hostId: id,
-      players: [{ id, socketId: socket.id, displayName, connected: true, unoCalled: false }],
+      players: [{ id, socketId: socket.id, displayName, character, connected: true, unoCalled: false }],
       settings: { ...defaults },
       kickedGuestIds: new Set(),
       nextNoticeId: 1,
@@ -452,7 +456,7 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
       const parsed = createRoomSchema.safeParse(payload);
       if (!parsed.success) return errorAck(ack, "INVALID_INPUT", "Enter a valid display name.");
       if (fixedCode && rooms.has(fixedCode)) return errorAck(ack, "ROOM_CODE_TAKEN", "Please try creating the room again.");
-      const room = createRoom(socket, parsed.data.displayName);
+      const room = createRoom(socket, parsed.data.displayName, parsed.data.character);
       ack({ ok: true, room: publicRoom(room) });
       emitRoom(room);
     });
@@ -475,9 +479,21 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
       if (room.players.length >= MAX_PLAYERS) return errorAck(ack, "ROOM_FULL", "This room is full.");
       if (room.status !== "open") return errorAck(ack, "ROOM_NOT_READY", "The match has already started.");
       if (room.players.some((player) => player.displayName.toLowerCase() === parsed.data.displayName.toLowerCase())) return errorAck(ack, "NAME_TAKEN", "That display name is already being used in this room.");
-      const player: RoomPlayer = { id, socketId: socket.id, displayName: parsed.data.displayName, connected: true, unoCalled: false };
+      const player: RoomPlayer = { id, socketId: socket.id, displayName: parsed.data.displayName, character: parsed.data.character, connected: true, unoCalled: false };
       room.players.push(player);
       joinSocketToRoom(socket, room, player);
+      ack({ ok: true, room: publicRoom(room) });
+      emitRoom(room);
+    });
+
+    socket.on("room:character", (payload: unknown, ack: Ack) => {
+      const room = roomForSocket(socket);
+      const player = room && ensureRoomPlayer(socket, room);
+      if (!room || !player) return errorAck(ack, "NOT_IN_ROOM", "Join a room first.");
+      if (room.status !== "open") return errorAck(ack, "ROOM_NOT_READY", "Change your character in the lobby.");
+      const parsed = characterSchema.safeParse(payload);
+      if (!parsed.success) return errorAck(ack, "INVALID_INPUT", "Invalid character.");
+      player.character = parsed.data;
       ack({ ok: true, room: publicRoom(room) });
       emitRoom(room);
     });

@@ -1,5 +1,7 @@
 "use client";
 
+import { CharacterFace, characterFor } from "./CharacterFace";
+
 import { EmojiBurst } from "./EmojiBurst";
 import type { CSSProperties } from "react";
 import { useState } from "react";
@@ -13,8 +15,8 @@ export function OpponentSeat({ player, isTurn, compact, unoMissed, unoBubble, pe
       {player.reaction && <EmojiBurst key={player.reactionAt} emoji={player.reaction} nearTop={unoTagSide} />}
       {bubble ? <div data-layout-role="reaction-bubble" className={`absolute z-30 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-extrabold shadow-lg ${penaltyAmount ? "bg-red-600 text-white" : unoBubble ? "bg-uno-accent text-[#493600]" : "bg-black/80 text-white"} animate-[bubble-pop_180ms_ease-out_both] motion-reduce:animate-none ${penaltyAmount || bubblePosition === "above" ? "bottom-[calc(100%+4px)] left-1/2 -translate-x-1/2" : bubblePosition === "bottom-right" ? "left-[calc(100%+7px)] top-[60%]" : bubblePosition === "bottom-left" ? "right-[calc(100%+7px)] top-[60%]" : "left-[calc(100%+7px)] top-0"}`}>{bubble}</div> : null}
       <div className={`relative inline-flex max-w-full rounded-button border bg-[#121618]/95 text-left shadow-lg max-[700px]:flex-col max-[700px]:items-center max-[700px]:gap-0 max-[700px]:px-1 max-[700px]:py-1 ${compact ? "flex-col items-center gap-0 px-1 py-1" : "items-center gap-2 px-2 py-1"} ${isTurn ? "border-uno-accent" : "border-white/10"}`}>
-        <span className={`relative grid shrink-0 place-items-center rounded-full border-2 border-[#1681e1] bg-[#7a4c31] font-extrabold text-white max-[700px]:h-7 max-[700px]:w-7 max-[700px]:text-[10px] ${compact ? "h-7 w-7 text-[10px]" : "h-9 w-9 text-sm"} ${isTurn ? "ring-2 ring-uno-accent animate-[turn-ring_1.4s_ease-out_infinite] motion-reduce:animate-none" : ""} ${!player.connected ? "grayscale opacity-55" : ""}`}>
-          {player.displayName.slice(0, 1).toUpperCase()}
+        <span className={`relative grid shrink-0 place-items-center rounded-full shrink-0 font-extrabold text-white max-[700px]:h-7 max-[700px]:w-7 max-[700px]:text-[10px] ${compact ? "h-7 w-7 text-[10px]" : "h-9 w-9 text-sm"} ${isTurn ? "ring-2 ring-uno-accent animate-[turn-ring_1.4s_ease-out_infinite] motion-reduce:animate-none" : ""} ${!player.connected ? "grayscale opacity-55" : ""}`}>
+          <CharacterFace face={characterFor(player)} />
           {!player.connected ? <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[#17232a] bg-[#879197]" /> : null}
         </span>
         <span className={`flex min-w-0 items-center gap-1 max-[700px]:max-w-[50px] max-[700px]:flex-col max-[700px]:leading-none ${compact ? "max-w-[50px] flex-col leading-none" : ""}`}><strong className={`overflow-hidden text-ellipsis whitespace-nowrap text-white max-[700px]:max-w-[50px] max-[700px]:text-[10px] ${compact ? "max-w-[50px] text-[10px]" : "max-w-[78px] text-[11px]"}`}>{player.displayName}</strong><span className="rounded-full px-1 text-[10px] text-uno-muted max-[700px]:bg-white/10">{player.cardCount}</span></span>
