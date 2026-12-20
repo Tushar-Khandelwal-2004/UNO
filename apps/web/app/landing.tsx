@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { readCharacter } from "./saved-character";
 import { connectRealtime, getRealtimeCredential, type RealtimeSocket } from "./realtime-client";
 import { field, ghost, panel, primary } from "./landing-styles";
 import { useRouter } from "next/navigation";
@@ -75,9 +76,9 @@ export default function QuickStart() {
     };
 
     if (mode === "create") {
-      activeSocket.emit("room:create", { displayName }, done);
+      activeSocket.emit("room:create", { displayName, character: readCharacter() }, done);
     } else {
-      activeSocket.emit("room:join", { roomCode: roomCode.trim().toUpperCase(), displayName }, done);
+      activeSocket.emit("room:join", { roomCode: roomCode.trim().toUpperCase(), displayName, character: readCharacter() }, done);
     }
   }
 
