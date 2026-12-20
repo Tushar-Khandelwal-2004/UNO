@@ -15,13 +15,22 @@ export const displayNameSchema = z
   .max(20)
   .regex(/^[\p{L}\p{N} _-]+$/u);
 
+export const characterSchema = z.object({
+  color: z.enum(["Gold", "Coral", "Peach", "Mint", "Sky", "Lilac", "Rose", "Lime"]),
+  eyes: z.enum(["Round", "Wink", "Happy", "Cool", "Hearts", "Dizzy", "Sleepy", "Furious", "Crossed", "Stars", "Knocked out", "Tears"]),
+  nose: z.enum(["Button", "Pointy", "Tiny", "None"]),
+  mouth: z.enum(["Smile", "Grin", "Surprised", "Smirk", "Tongue", "Fangs", "Kiss", "Wobbly", "Bunny", "Gasp", "Cat", "Drool"]),
+}).strict();
+
+export type Character = z.infer<typeof characterSchema>;
+
 export const createRoomSchema = z.object({
+  character: characterSchema.optional(),
   displayName: displayNameSchema,
 });
 
-export const joinRoomSchema = z.object({
+export const joinRoomSchema = createRoomSchema.extend({
   roomCode: roomCodeSchema,
-  displayName: displayNameSchema,
 });
 
 export const transferHostSchema = z.object({
@@ -84,15 +93,6 @@ export interface GameNotice {
 }
 
 export type RoomStatus = "open" | "locked" | "in_game" | "finished";
-
-export const characterSchema = z.object({
-  color: z.enum(["Gold", "Coral", "Peach", "Mint", "Sky", "Lilac", "Rose", "Lime"]),
-  eyes: z.enum(["Round", "Wink", "Happy", "Cool", "Hearts", "Dizzy", "Sleepy", "Furious", "Crossed", "Stars", "Knocked out", "Tears"]),
-  nose: z.enum(["Button", "Pointy", "Tiny", "None"]),
-  mouth: z.enum(["Smile", "Grin", "Surprised", "Smirk", "Tongue", "Fangs", "Kiss", "Wobbly", "Bunny", "Gasp", "Cat", "Drool"]),
-}).strict();
-
-export type Character = z.infer<typeof characterSchema>;
 
 export interface PublicPlayer {
   character?: Character;

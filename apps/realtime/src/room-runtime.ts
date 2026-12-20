@@ -372,13 +372,13 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
     }
   }
 
-  function createRoom(socket: RoomSocket, displayName: string): Room {
+  function createRoom(socket: RoomSocket, displayName: string, character?: Character): Room {
     const id = guestId(socket);
     const room: Room = {
       code: fixedCode ?? randomRoomCode(),
       status: "open",
       hostId: id,
-      players: [{ id, socketId: socket.id, displayName, connected: true, unoCalled: false }],
+      players: [{ id, socketId: socket.id, displayName, character, connected: true, unoCalled: false }],
       settings: { ...defaults },
       kickedGuestIds: new Set(),
       nextNoticeId: 1,
@@ -456,7 +456,7 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
       const parsed = createRoomSchema.safeParse(payload);
       if (!parsed.success) return errorAck(ack, "INVALID_INPUT", "Enter a valid display name.");
       if (fixedCode && rooms.has(fixedCode)) return errorAck(ack, "ROOM_CODE_TAKEN", "Please try creating the room again.");
-      const room = createRoom(socket, parsed.data.displayName);
+      const room = createRoom(socket, parsed.data.displayName, parsed.data.character);
       ack({ ok: true, room: publicRoom(room) });
       emitRoom(room);
     });
@@ -479,7 +479,7 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
       if (room.players.length >= MAX_PLAYERS) return errorAck(ack, "ROOM_FULL", "This room is full.");
       if (room.status !== "open") return errorAck(ack, "ROOM_NOT_READY", "The match has already started.");
       if (room.players.some((player) => player.displayName.toLowerCase() === parsed.data.displayName.toLowerCase())) return errorAck(ack, "NAME_TAKEN", "That display name is already being used in this room.");
-      const player: RoomPlayer = { id, socketId: socket.id, displayName: parsed.data.displayName, connected: true, unoCalled: false };
+      const player: RoomPlayer = { id, socketId: socket.id, displayName: parsed.data.displayName, character: parsed.data.character, connected: true, unoCalled: false };
       room.players.push(player);
       joinSocketToRoom(socket, room, player);
       ack({ ok: true, room: publicRoom(room) });

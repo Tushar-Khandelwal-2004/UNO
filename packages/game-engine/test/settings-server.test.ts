@@ -50,6 +50,20 @@ afterEach(async () => {
 });
 
 describe("room settings, kick, swap, and authoritative timers", () => {
+  it("uses saved characters on creation and join while keeping existing seats on reconnect", async () => {
+    const { sockets } = await createMatch(2);
+    const host = { color: "Gold", eyes: "Happy", nose: "Tiny", mouth: "Grin" };
+    const guest = { ...host, color: "Mint" };
+    const created = await emitAck(sockets[0]!, "room:create", { displayName: "Host", character: host });
+    expect(created.room?.players[0]?.character).toEqual(host);
+    const join = (character: unknown) => emitAck(sockets[1]!, "room:join", {
+      roomCode: created.room?.code, displayName: "Guest", character,
+    });
+    expect(await join({ ...guest, eyes: "invalid" })).toMatchObject({ code: "INVALID_INPUT" });
+    expect((await join(guest)).room?.players.map(p => p.character)).toEqual([host, guest]);
+    expect((await join(host)).room?.players[1]?.character).toEqual(guest);
+  });
+
   it("lets guests customize only their own character before play", async () => {
     const { sockets } = await createMatch(2);
     const face = { color: "Mint", eyes: "Dizzy", nose: "Tiny", mouth: "Fangs" };
