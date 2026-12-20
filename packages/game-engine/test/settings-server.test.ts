@@ -52,7 +52,7 @@ afterEach(async () => {
 describe("room settings, kick, swap, and authoritative timers", () => {
   it("lets guests customize only their own character before play", async () => {
     const { sockets } = await createMatch(2);
-    const face = { color: "Mint", eyes: "Happy", nose: "Tiny", mouth: "Grin" };
+    const face = { color: "Mint", eyes: "Dizzy", nose: "Tiny", mouth: "Fangs" };
     const save = (value: unknown) => emitAck(sockets[1]!, "room:character", value);
     expect(await save({ ...face, playerId: "other" })).toMatchObject({ code: "INVALID_INPUT" });
     expect(await save({ ...face, eyes: "unknown" })).toMatchObject({ code: "INVALID_INPUT" });

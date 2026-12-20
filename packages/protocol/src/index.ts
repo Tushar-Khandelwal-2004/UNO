@@ -87,9 +87,9 @@ export type RoomStatus = "open" | "locked" | "in_game" | "finished";
 
 export const characterSchema = z.object({
   color: z.enum(["Gold", "Coral", "Peach", "Mint", "Sky", "Lilac", "Rose", "Lime"]),
-  eyes: z.enum(["Round", "Wink", "Happy", "Cool"]),
+  eyes: z.enum(["Round", "Wink", "Happy", "Cool", "Hearts", "Dizzy", "Sleepy", "Furious", "Crossed", "Stars", "Knocked out", "Tears"]),
   nose: z.enum(["Button", "Pointy", "Tiny", "None"]),
-  mouth: z.enum(["Smile", "Grin", "Surprised", "Smirk"]),
+  mouth: z.enum(["Smile", "Grin", "Surprised", "Smirk", "Tongue", "Fangs", "Kiss", "Wobbly", "Bunny", "Gasp", "Cat", "Drool"]),
 }).strict();
 
 export type Character = z.infer<typeof characterSchema>;
