@@ -1,5 +1,7 @@
 "use client";
 
+import { CharacterFace, characterFor } from "./CharacterFace";
+
 import { useState } from "react";
 import type { PublicRoom, RoomSettings, RoomSettingsPatch } from "@uno/protocol";
 
@@ -32,7 +34,7 @@ export function LobbyPanel({ room, isHost, onStart, onTransferHost, onKick, onSe
               const menuOpen = menuPlayerId === player.id && isHost && !player.isHost;
               return <div key={player.id} className="relative">
               <div data-player-row={player.id} aria-expanded={isHost && !player.isHost ? menuOpen : undefined} role={isHost && !player.isHost ? "button" : undefined} tabIndex={isHost && !player.isHost ? 0 : undefined} onClick={() => isHost && !player.isHost && setMenuPlayerId(menuOpen ? undefined : player.id)} onKeyDown={(event) => { if ((event.key === "Enter" || event.key === " ") && isHost && !player.isHost) { event.preventDefault(); setMenuPlayerId(menuOpen ? undefined : player.id); } }} className={`relative grid min-h-9 grid-cols-[28px_minmax(0,1fr)_auto] items-center gap-2 rounded-button border px-2 ${menuOpen ? "border-uno-accent bg-uno-accent/10" : "border-white/10 bg-black/15"}`}>
-                <span className={`grid h-7 w-7 place-items-center rounded-full border-2 border-[#1681e1] bg-[#7a4c31] text-xs font-extrabold text-white ${player.connected ? "" : "grayscale opacity-55"}`}>{player.displayName.slice(0, 1).toUpperCase()}</span>
+                <span className={`grid h-7 w-7 place-items-center rounded-full shrink-0 text-xs font-extrabold text-white ${player.connected ? "" : "grayscale opacity-55"}`}><CharacterFace face={characterFor(player)} /></span>
                 <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-xs font-extrabold text-white">{player.displayName}</span>
                 <span className="text-[10px] font-extrabold uppercase text-uno-muted">{player.isHost ? "Host" : player.connected ? "Ready" : "Offline"}</span>
               </div>
