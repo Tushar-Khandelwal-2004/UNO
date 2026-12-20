@@ -3,11 +3,12 @@
 import { CharacterFace, characterFor } from "./CharacterFace";
 
 import { useState } from "react";
-import type { PublicRoom, RoomSettings, RoomSettingsPatch } from "@uno/protocol";
+import { CharacterEditor } from "./CharacterEditor";
+import type { Character, PublicPlayer, PublicRoom, RoomSettings, RoomSettingsPatch } from "@uno/protocol";
 
 const FALLBACK_SETTINGS: RoomSettings = { startingHand: 7, turnSeconds: 30, stackDrawCards: false, unoPenaltyCards: 4, drawUntilPlayable: false, sevenZero: false };
 
-export function LobbyPanel({ room, isHost, onStart, onTransferHost, onKick, onSettings, onCopy }: { room: PublicRoom; isHost: boolean; onStart: () => void; onTransferHost: (playerId: string) => void; onKick: (playerId: string) => void; onSettings: (patch: RoomSettingsPatch) => void; onCopy: () => void }) {
+export function LobbyPanel({ player, onCharacter, room, isHost, onStart, onTransferHost, onKick, onSettings, onCopy }: { player: PublicPlayer | undefined; onCharacter: (face: Character) => void; room: PublicRoom; isHost: boolean; onStart: () => void; onTransferHost: (playerId: string) => void; onKick: (playerId: string) => void; onSettings: (patch: RoomSettingsPatch) => void; onCopy: () => void }) {
   const [rulesOpen, setRulesOpen] = useState(false);
   const [menuPlayerId, setMenuPlayerId] = useState<string>();
   const [confirmKick, setConfirmKick] = useState<string>();
@@ -21,7 +22,9 @@ export function LobbyPanel({ room, isHost, onStart, onTransferHost, onKick, onSe
         <h1 className="m-0 text-xl font-extrabold tracking-tight">Room lobby</h1>
         {room.lastWinner ? <p role="status" className="m-0 text-xs font-extrabold text-uno-accent">{room.lastWinner.displayName} won the last game</p> : null}
       </div>
-      <div className="flex items-center justify-center gap-3 text-xs text-uno-muted"><span className="font-extrabold uppercase tracking-[.12em]">Room code</span><strong className="text-xl tracking-[.16em] text-white">{room.code}</strong><button type="button" onClick={onCopy} className="rounded-full bg-white/10 px-3 py-1.5 text-xs font-extrabold text-white hover:bg-white/20">Copy</button></div>
+      <div className="relative flex items-center justify-center gap-2 text-xs text-uno-muted sm:gap-3"><span className="hidden font-extrabold uppercase tracking-[.12em] min-[420px]:inline">Room code</span><strong className="text-xl tracking-[.16em] text-white">{room.code}</strong><button type="button" onClick={onCopy} className="rounded-full bg-white/10 px-3 py-1.5 text-xs font-extrabold text-white hover:bg-white/20">Copy</button>
+        {player && <CharacterEditor face={characterFor(player)} onSave={onCharacter} />}
+      </div>
       <div className="grid min-h-0 grid-rows-[auto_minmax(0,1fr)] gap-2 text-left">
         <div className="flex gap-2" aria-label="Lobby views">
           <button type="button" aria-pressed={!rulesOpen} onClick={() => setRulesOpen(false)} className="rounded-button bg-white/10 px-3 py-1 text-sm font-bold aria-pressed:bg-white/20">Players</button>
