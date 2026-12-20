@@ -50,6 +50,18 @@ afterEach(async () => {
 });
 
 describe("room settings, kick, swap, and authoritative timers", () => {
+  it("lets guests customize only their own character before play", async () => {
+    const { sockets } = await createMatch(2);
+    const face = { color: "Mint", eyes: "Happy", nose: "Tiny", mouth: "Grin" };
+    const save = (value: unknown) => emitAck(sockets[1]!, "room:character", value);
+    expect(await save({ ...face, playerId: "other" })).toMatchObject({ code: "INVALID_INPUT" });
+    expect(await save({ ...face, eyes: "unknown" })).toMatchObject({ code: "INVALID_INPUT" });
+    expect((await save(face)).ok).toBe(true);
+    const started = await emitAck(sockets[0]!, "room:start");
+    expect(started.room?.players.map(p => p.character)).toEqual([undefined, face]);
+    expect(await save(face)).toMatchObject({ code: "ROOM_NOT_READY" });
+  });
+
   it("accepts valid host settings and rejects non-host or invalid settings", async () => {
     const match = await createMatch();
     const nonHost = await emitAck(match.sockets[1]!, "room:settings", { startingHand: 5 });

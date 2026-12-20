@@ -85,7 +85,17 @@ export interface GameNotice {
 
 export type RoomStatus = "open" | "locked" | "in_game" | "finished";
 
+export const characterSchema = z.object({
+  color: z.enum(["Gold", "Coral", "Peach", "Mint", "Sky", "Lilac", "Rose", "Lime"]),
+  eyes: z.enum(["Round", "Wink", "Happy", "Cool"]),
+  nose: z.enum(["Button", "Pointy", "Tiny", "None"]),
+  mouth: z.enum(["Smile", "Grin", "Surprised", "Smirk"]),
+}).strict();
+
+export type Character = z.infer<typeof characterSchema>;
+
 export interface PublicPlayer {
+  character?: Character;
   id: string;
   displayName: string;
   isHost: boolean;
