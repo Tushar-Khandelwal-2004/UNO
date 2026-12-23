@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { roomCodeSchema } from "@uno/protocol";
 import { sendInvite } from "../../../apps/web/app/room/[roomCode]/invite.js";
 
 const url = "https://playuno.xyz/room/0ABCDE";
@@ -6,6 +7,10 @@ const url = "https://playuno.xyz/room/0ABCDE";
 afterEach(() => { vi.unstubAllGlobals(); });
 
 describe("lobby invites", () => {
+  it.each(["OABCDE", "oabcde", " 0abcde "])("normalizes %s before looking up a room", (input) => {
+    expect(roomCodeSchema.parse(input)).toBe("0ABCDE");
+  });
+
   it("shares a message and link and ignores cancellation", async () => {
     const share = vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new DOMException("Cancelled", "AbortError"));
     const writeText = vi.fn();

@@ -6,7 +6,7 @@ import { readCharacter, rememberCharacter } from "../../saved-character";
 import { connectRealtime, getRealtimeCredential, realtimePlayerId, type RealtimeSocket } from "../../realtime-client";
 import type { Card } from "@uno/game-engine";
 import { checkLayout, type LayoutRect } from "@uno/game-engine/layoutGeometry";
-import type { GameNotice, PublicRoom, ChatMessage, RoomSettingsPatch } from "@uno/protocol";
+import { normalizeRoomCode, type GameNotice, type PublicRoom, type ChatMessage, type RoomSettingsPatch } from "@uno/protocol";
 import { ActionBar } from "./components/ActionBar";
 import { AnimationLayer, type Flight } from "./components/AnimationLayer";
 import { ConnectionBanner } from "./components/ConnectionBanner";
@@ -56,7 +56,7 @@ function seatCenter(id: string) {
 export default function RoomPage() {
   const params = useParams<{ roomCode: string }>();
   const router = useRouter();
-  const code = String(params.roomCode ?? "").toUpperCase();
+  const code = normalizeRoomCode(params.roomCode);
   const [showResult, setShowResult] = useState(false);
   const [room, setRoom] = useState<PublicRoom | null>(null);
   const [hand, setHand] = useState<Card[]>([]);

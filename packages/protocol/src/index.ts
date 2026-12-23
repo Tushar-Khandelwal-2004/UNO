@@ -1,6 +1,10 @@
 import { z } from "zod";
 
-export const roomCodeSchema = z.string().trim().toUpperCase().regex(/^[A-Z0-9]{6}$/);
+export function normalizeRoomCode(code: string): string {
+  return code.trim().toUpperCase().replaceAll("O", "0");
+}
+
+export const roomCodeSchema = z.string().transform(normalizeRoomCode).pipe(z.string().regex(/^[A-Z0-9]{6}$/));
 export const DURABLE_ROOM_PREFIX = "0";
 
 export async function publicPlayerId(guestId: string): Promise<string> {

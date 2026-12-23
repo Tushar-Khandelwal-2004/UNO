@@ -5,7 +5,7 @@ import { readCharacter } from "./saved-character";
 import { connectRealtime, getRealtimeCredential, type RealtimeSocket } from "./realtime-client";
 import { field, ghost, panel, primary } from "./landing-styles";
 import { useRouter } from "next/navigation";
-import { roomCodeSchema, type PublicRoom } from "@uno/protocol";
+import { normalizeRoomCode, roomCodeSchema, type PublicRoom } from "@uno/protocol";
 
 type EntryMode = "create" | "join";
 
@@ -48,7 +48,7 @@ export default function QuickStart() {
   }, [socket]);
 
   function connect(): RealtimeSocket {
-    const room = mode === "create" ? "new" : roomCode.trim().toUpperCase();
+    const room = mode === "create" ? "new" : roomCode;
     const nextSocket = connectRealtime(getRealtimeCredential(room), room);
     setSocket(nextSocket);
     return nextSocket;
@@ -78,7 +78,7 @@ export default function QuickStart() {
     if (mode === "create") {
       activeSocket.emit("room:create", { displayName, character: readCharacter() }, done);
     } else {
-      activeSocket.emit("room:join", { roomCode: roomCode.trim().toUpperCase(), displayName, character: readCharacter() }, done);
+      activeSocket.emit("room:join", { roomCode: roomCode, displayName, character: readCharacter() }, done);
     }
   }
 
@@ -120,7 +120,16 @@ export default function QuickStart() {
           {mode === "join" && (
             <label className="arcade-label grid gap-[5px]">
               <span><span aria-hidden="true">$ </span>Room code</span>
-              <input name="roomCode" className={field + " uppercase"} value={roomCode} maxLength={6} autoCapitalize="characters" spellCheck={false} required onChange={(event) => setRoomCode(event.target.value.toUpperCase())} />
+              <input name="roomCode" className={field + " uppercase"} value={roomCode} maxLength={6} autoCapitalize="characters" spellCheck={false} required onChange={(event) => setRoomCode(normalizeRoomCode(event.target.value))}
+                onPaste={(event) => {
+                  const text = event.clipboardData.getData("text").trim();
+                  const invite = text.match(/(?:\/room\/|[?&]room=)([a-z0-9]{6})(?=[/?#&\s]|$)/i);
+                  const parsed = roomCodeSchema.safeParse(invite?.[1] ?? text);
+                  if (parsed.success) {
+                    event.preventDefault();
+                    setRoomCode(parsed.data);
+                  }
+                }} />
             </label>
           )}
           <button type="submit" className={primary + " arcade-submit"} disabled={!canSubmit}>{busy ? "Connecting…" : mode === "create" ? "Create room" : "Join room"}</button>
