@@ -127,6 +127,27 @@ describe("realtime server authoritative rules", () => {
     expect(room.game!.players.find((player) => player.id === currentPlayer.id)!.hand).toHaveLength(before + 1);
   });
 
+  it("keeps the drawn card private and rejects a previously held match", async () => {
+    const match = await startMatch({});
+    const room = roomOf(match.runtime, match.roomCode);
+    setCurrentPlayerHand(room, "server-test-p1", [{ id: "held", color: "red", kind: "skip" }]);
+    room.game!.drawPile = [{ id: "private-draw", color: "red", kind: "number", value: 2 }];
+    const received: unknown[] = [];
+    match.second.onAny((event, payload) => received.push([event, payload]));
+    const update = new Promise<void>(resolve => {
+      match.second.on("room:state", (state: PublicRoom) => {
+        if (state.game?.drewThisTurn) resolve();
+      });
+    });
+    const draw = await emitAck(match.first, "game:draw");
+    await update;
+    expect(JSON.stringify(draw.room)).not.toContain("private-draw");
+    expect((await emitAck(match.first, "game:play", { cardId: "held" })).code).toBe("INVALID_MOVE");
+    expect((await emitAck(match.second, "game:pass")).ok).toBe(false);
+    expect(JSON.stringify(received)).not.toContain("private-draw");
+    expect((await emitAck(match.first, "game:pass")).ok).toBe(true);
+  });
+
   it("rejects invalid wild colors and lets the player retry", async () => {
     const match = await startMatch();
     const room = roomOf(match.runtime, match.roomCode);

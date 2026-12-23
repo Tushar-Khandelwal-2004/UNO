@@ -125,15 +125,12 @@
 .arcade-moving { border:1px solid #f7c948; border-radius:10px; z-index:1; }
 .arcade-locked svg { opacity:.42; }
 .arcade-locked .arcade-chip { position:absolute; bottom:8px; left:50%; translate:-50%; padding:3px 4px; font-size:10px; }
-.arcade-bento { display:grid; grid-template-columns:minmax(0,1.6fr) minmax(0,1fr); gap:16px; margin-top:24px; }
-.arcade-rules-board, .arcade-rule-notes > div { border:1px solid white; border-radius:15px; background:#29292a; overflow:hidden; }
+.arcade-rules-board { margin-top:24px; border:1px solid white; border-radius:15px; background:#29292a; overflow:hidden; }
 .arcade-rule-row { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:12px; padding:12px 16px; }
 .arcade-rule-row + .arcade-rule-row { border-top:1px solid #ffffff60; }
-.arcade-rule-row .arcade-body { font-size:15px; }
+.arcade-rule-row .arcade-body { max-width:none; font-size:15px; }
 .arcade-rule-row select { min-height:44px; padding-inline:8px; border:1px solid white; border-radius:10px; background:black; color:white; }
 .arcade-rule-row select:hover { border-color:#f7c948; }
-.arcade-rule-notes { display:grid; gap:16px; }
-.arcade-rule-notes > div { display:grid; align-content:center; padding:24px; background:#000; }
 .arcade-catch-scene { min-height:220px; display:grid; justify-items:center; align-content:center; gap:24px; padding:20px; text-align:center; }
 .arcade-catch-seat { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:8px; }
 .arcade-missed { background:#9f1720; color:#fff; border:1px solid white; border-radius:10px; padding:6px; }
@@ -176,7 +173,7 @@
   .arcade-float-penalty { right:7%; bottom:14%; }
   .arcade-ticker span { padding-inline:12px; }
   .arcade-ticker span::after { padding-left:16px; }
-  .arcade-split, .arcade-bento { grid-template-columns:1fr; gap:16px; }
+  .arcade-split { grid-template-columns:1fr; gap:16px; }
   .arcade-steps { grid-template-columns:1fr; gap:0; margin-top:12px; }
   .arcade-steps::before { display:none; }
   .arcade-steps li { grid-template-columns:55px minmax(0,1fr); gap:2px 12px; padding:12px 0; border-bottom:1px solid white; }
@@ -189,7 +186,6 @@
   .arcade-discard { top:26%; }
   .arcade-hand { bottom:14px; }
   .arcade-hand > div { width:56px; }
-  .arcade-rule-notes { display:none; }
   .arcade-rule-row { padding:8px 12px; }
   .arcade-rule-row .arcade-body { font-size:15px; }
   .arcade-catch-scene { min-height:152px; gap:12px; }
@@ -248,14 +244,10 @@
 .arcade-float-message { right:1%; top:18%; }
 .arcade-float-penalty { right:-5px; bottom:7%; }
 .arcade-terminal .arcade-submit { justify-self:stretch; }
-.arcade-rule-notes { grid-template-rows:1fr 1fr; }
-.arcade-rule-notes > div { align-content:start; gap:8px; }
 .arcade-catch-seat > span:first-child { border:1px solid white; border-radius:10px; padding:6px 10px; }
 .arcade-steps li { row-gap:6px; }
 @media (min-width:768px) and (max-width:1023px) {
   .arcade-hero { min-height: min(calc(100svh - 76px),680px); }
-  .arcade-bento { grid-template-columns:1fr; }
-  .arcade-rule-notes { grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-rows:1fr; }
 }
 @media (max-width:767px) {
   .arcade-section { padding-block:24px; }
@@ -317,8 +309,6 @@
   .arcade-faq summary span::after { transition:none; }
 }
 @keyframes arcade-landed-card { 0%,50%,88%,100% { opacity:0; } 56%,80% { opacity:1; } }
-.arcade-rule-notes { align-self:start; grid-template-rows:auto auto; }
-.arcade-rule-notes > div { min-height:128px; }
 .arcade-v3 .arcade-nav { gap:5px; }
 .arcade-float-time { top:10%; }
 .arcade-float-uno { bottom:17%; }

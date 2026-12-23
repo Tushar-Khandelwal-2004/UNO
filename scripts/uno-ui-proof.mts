@@ -502,6 +502,30 @@ async function catchProof(browser: Browser, viewport: Viewport) {
   }
 }
 
+async function inviteProof(browser: Browser) {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  try {
+    await page.goto(`${webUrl}/room/oABCDE`);
+    const input = page.locator('input[name="roomCode"]');
+    await expect(input).toHaveValue("0ABCDE");
+    await input.fill("oFGHJK");
+    await expect(input).toHaveValue("0FGHJK");
+    for (const invite of ["/room/OABCDE", "/?room=oABCDE"]) {
+      await input.fill("");
+      await input.evaluate((field, url) => {
+        const clipboardData = new DataTransfer();
+        clipboardData.setData("text/plain", url);
+        field.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
+      }, webUrl + invite);
+      await expect(input).toHaveValue("0ABCDE");
+    }
+    await expect(page.locator("#house-rules .arcade-rule-row")).toHaveCount(6);
+    await expect(page.locator("#house-rules aside")).toHaveCount(0);
+  } finally {
+    await page.close();
+  }
+}
+
 async function resultProof(browser: Browser) {
   const { page, context, code } = await newRoom(browser, { width: 1280, height: 720 });
   const guest = await join(ids[1]!, names[1]!, code);
@@ -509,9 +533,32 @@ async function resultProof(browser: Browser) {
     await page.getByRole("button", { name: /Start game/ }).click();
     await expect(page.locator("main")).toHaveAttribute("data-screen", "game");
     const game = runtime.rooms.get(code)!.game!;
-    game.currentPlayerIndex = 1;
+    const menu = page.getByRole("button", { name: "Open room settings" });
+    await expect(menu).toBeVisible();
+    await menu.click();
+    await expect(page.getByText("Draw until playable", { exact: true })).toBeVisible();
+    await expect(page.getByText("Seven and zero", { exact: true })).toBeVisible();
+    await menu.click();
     game.currentColor = "red";
-    game.players[1]!.hand = [{ id: "last", color: "red", kind: "number", value: 5 }];
+    game.players[0]!.hand = [{ id: "held", color: "red", kind: "skip" }];
+    game.drawPile = [{ id: "drawn", color: "red", kind: "number", value: 1 }];
+    await page.reload();
+    await expect(page.locator('[data-layout-role="hand-zone"] [data-card-id="held"]')).toHaveAttribute("data-card-legal", "true");
+    await page.getByTestId("draw-action").click();
+    const legal = page.locator('[data-layout-role="hand-zone"] [data-card-legal="true"]');
+    await expect(legal).toHaveCount(1);
+    await expect(legal).toHaveAttribute("data-card-id", "drawn");
+    await page.getByTestId("draw-action").click();
+    await expect.poll(() => game.currentPlayerIndex).toBe(1);
+    game.players[1]!.hand = [
+      { id: "plus-two", color: "red", kind: "draw2" },
+      { id: "last", color: "red", kind: "number", value: 5 },
+    ];
+    await send(guest, "game:play", { cardId: "plus-two" });
+    await expect(page.getByText("Alex draws 2", { exact: true })).toBeVisible();
+    await expect(page.getByText("Alex is skipped", { exact: true })).toBeVisible();
+    await page.waitForTimeout(1000);
+    await expect(page.getByText("Alex is skipped", { exact: true })).toBeVisible();
     await send(guest, "game:play", { cardId: "last" });
     const result = page.getByRole("dialog", { name: "You lost" });
     await expect(result).toContainText("Blair took the round.");
@@ -544,6 +591,7 @@ async function run() {
     await expect(page.locator("[data-card-proof]")).toBeVisible();
     await page.screenshot({ path: path.join(output, "cards-all-types-64-80-96.png"), fullPage: true });
     await page.close();
+    await inviteProof(browser);
     await resultProof(browser);
     await timerProof(browser);
     await lobby(browser);

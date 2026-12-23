@@ -8,7 +8,7 @@ import type { Character, PublicPlayer, PublicRoom, RoomSettings, RoomSettingsPat
 
 const FALLBACK_SETTINGS: RoomSettings = { startingHand: 7, turnSeconds: 30, stackDrawCards: false, unoPenaltyCards: 4, drawUntilPlayable: false, sevenZero: false };
 
-export function LobbyPanel({ player, onCharacter, room, isHost, onStart, onTransferHost, onKick, onSettings, onCopy }: { player: PublicPlayer | undefined; onCharacter: (face: Character) => void; room: PublicRoom; isHost: boolean; onStart: () => void; onTransferHost: (playerId: string) => void; onKick: (playerId: string) => void; onSettings: (patch: RoomSettingsPatch) => void; onCopy: () => void }) {
+export function LobbyPanel({ player, onCharacter, room, isHost, onStart, onTransferHost, onKick, onSettings, onCopy, onShare }: { player: PublicPlayer | undefined; onCharacter: (face: Character) => void; room: PublicRoom; isHost: boolean; onStart: () => void; onTransferHost: (playerId: string) => void; onKick: (playerId: string) => void; onSettings: (patch: RoomSettingsPatch) => void; onCopy: () => void; onShare: () => void }) {
   const [rulesOpen, setRulesOpen] = useState(false);
   const [menuPlayerId, setMenuPlayerId] = useState<string>();
   const [confirmKick, setConfirmKick] = useState<string>();
@@ -23,7 +23,8 @@ export function LobbyPanel({ player, onCharacter, room, isHost, onStart, onTrans
         <h1 className="m-0 text-xl font-extrabold tracking-tight">Room lobby</h1>
         {room.lastWinner ? <p role="status" className="m-0 text-xs font-extrabold text-uno-accent">{room.lastWinner.displayName} won the last game</p> : null}
       </div>
-      <div className="relative flex items-center justify-center gap-2 text-xs text-uno-muted sm:gap-3"><span className="hidden font-extrabold uppercase tracking-[.12em] min-[420px]:inline">Room code</span><strong className="text-xl tracking-[.16em] text-white">{room.code}</strong><button type="button" onClick={onCopy} className="rounded-full bg-white/10 px-3 py-1.5 text-xs font-extrabold text-white hover:bg-white/20">Copy</button>
+      <div className="relative flex items-center justify-center gap-2 text-xs text-uno-muted sm:gap-3"><span className="hidden font-extrabold uppercase tracking-[.12em] min-[480px]:inline">Room code</span><strong className="text-lg tracking-[.12em] text-white sm:text-xl sm:tracking-[.16em]">{room.code}</strong><button type="button" onClick={onCopy} className="rounded-full bg-white/10 px-3 py-1.5 text-xs font-extrabold text-white hover:bg-white/20">Copy</button>
+        <button type="button" onClick={onShare} className="rounded-full bg-uno-blue px-3 py-1.5 text-xs font-extrabold text-white hover:brightness-110">Share</button>
         {player && <CharacterEditor face={characterFor(player)} onSave={onCharacter} />}
       </div>
       <div className="grid min-h-0 grid-rows-[auto_minmax(0,1fr)] gap-2 text-left">

@@ -173,6 +173,21 @@ describe("UNO game engine", () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
+  it.each([false, true])("allows only the final drawn card with draw until playable set to %s", (drawUntilPlayable) => {
+    const held: Card = { id: "held", color: "red", kind: "number", value: 9 };
+    const state = testState([held]);
+    state.settings.drawUntilPlayable = drawUntilPlayable;
+    state.drawPile = [{ ...held, id: "final" }];
+    if (drawUntilPlayable) state.drawPile.push({ id: "first", color: "blue", kind: "number", value: 1 });
+    const drawn = drawOne(state, "p1");
+    expect(isPlayable(held, state)).toBe(false);
+    expect(() => playCard(state, "p1", held.id)).toThrow("Card cannot be played");
+    expect(drawn.id).toBe("final");
+    expect(playCard(state, "p1", drawn.id).playedCard).toEqual(drawn);
+    expect(state.players[0]!.hand).toContain(held);
+    expect(state.drewThisTurn).toBe(false);
+  });
+
   it("allows only one draw during a turn", () => {
     const state = testState([
       { id: "spare", color: "blue", kind: "number", value: 1 },

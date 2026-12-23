@@ -110,13 +110,7 @@ export default function HomePage() {
             <p className="arcade-kicker">04 / Customize</p>
             <h2 id="rules-heading" className="arcade-heading">House <span>rules</span></h2>
             <p className="arcade-body">As host, you can adjust these settings before you start a match. <a className="underline" href="/uno-house-rules">Compare Uno house rules</a>.</p>
-            <div className="arcade-bento">
-              <RulesDemo rules={rules} />
-              <aside className="arcade-rule-notes">
-                <div><b className="arcade-label">Hand swap</b><p className="arcade-body">{rules[5]!.description}</p></div>
-                <div><b className="arcade-label">Draw penalty</b><p className="arcade-body">{rules[2]!.description}</p></div>
-              </aside>
-            </div>
+            <RulesDemo rules={rules} />
           </div>
         </section>
 
