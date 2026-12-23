@@ -76,6 +76,35 @@ describe("room settings, kick, swap, and authoritative timers", () => {
     expect(await save(face)).toMatchObject({ code: "ROOM_NOT_READY" });
   });
 
+  it("skips offline players for manual and automatic host transfers", async () => {
+    const match = await createMatch(3, { random: () => 0, hostDisconnectGraceMs: 10 });
+    const room = roomOf(match);
+    match.sockets[1]!.disconnect();
+    await vi.waitFor(() => expect(room.players[1]!.connected).toBe(false));
+    const result = await emitAck(match.sockets[0]!, "room:transfer-host", { playerId: room.players[1]!.id });
+    expect(result.code).toBe("INVALID_INPUT");
+    expect(room.hostId).toBe(room.players[0]!.id);
+    match.sockets[0]!.disconnect();
+    await vi.waitFor(() => expect(room.hostId).toBe("settings-test-p3"));
+  });
+
+  it.each(["leave", "disconnect"])("recovers host on reconnect after the last online host's %s", async (action) => {
+    const match = await createMatch(3, { hostDisconnectGraceMs: 10 });
+    const room = roomOf(match);
+    match.sockets[1]!.disconnect();
+    match.sockets[2]!.disconnect();
+    await vi.waitFor(() => expect(room.players.filter(p => p.connected)).toHaveLength(1));
+    if (action === "leave") await emitAck(match.sockets[0]!, "room:leave");
+    else match.sockets[0]!.disconnect();
+    await vi.waitFor(() => {
+      expect(room.players.every(p => !p.connected)).toBe(true);
+      expect(room.hostTransferAt).toBeUndefined();
+    });
+    const guest = await socketFor(match.url, "settings-test-p3");
+    const joined = await emitAck(guest, "room:join", { roomCode: match.roomCode, displayName: "P3" });
+    expect(joined.room?.players.filter(p => p.isHost).map(p => p.id)).toEqual(["settings-test-p3"]);
+  });
+
   it("accepts valid host settings and rejects non-host or invalid settings", async () => {
     const match = await createMatch();
     const nonHost = await emitAck(match.sockets[1]!, "room:settings", { startingHand: 5 });
