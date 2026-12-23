@@ -520,7 +520,12 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
       const player = ensureRoomPlayer(socket, room);
       if (!player || player.id !== room.hostId) return errorAck(ack, "NOT_HOST", "Only the host can start the match.");
       if (room.status !== "open") return errorAck(ack, "ROOM_NOT_READY", "The match has already started.");
-      if (room.players.length < 2) return errorAck(ack, "ROOM_NOT_READY", "At least two players are required.");
+      const connected = room.players.filter((candidate) => candidate.connected);
+      if (connected.length < 2) return errorAck(ack, "ROOM_NOT_READY", "At least two connected players are required.");
+      for (const candidate of room.players) {
+        if (!candidate.connected && candidate.reactionTimer) clock.clearTimeout(candidate.reactionTimer);
+      }
+      room.players = connected;
       room.status = "in_game";
       room.lastWinner = undefined;
       room.game = createGame(room.players.map(({ id, displayName }) => ({ id, displayName })), { random, settings: room.settings });

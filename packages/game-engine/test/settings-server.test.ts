@@ -105,6 +105,30 @@ describe("room settings, kick, swap, and authoritative timers", () => {
     expect(joined.room?.players.filter(p => p.isHost).map(p => p.id)).toEqual(["settings-test-p3"]);
   });
 
+  it("requires two connected players without removing anyone on a failed start", async () => {
+    const match = await createMatch(2);
+    match.sockets[1]!.disconnect();
+    await vi.waitFor(() => expect(roomOf(match).players[1]!.connected).toBe(false));
+    expect(await emitAck(match.sockets[0]!, "room:start")).toMatchObject({ ok: false, code: "ROOM_NOT_READY" });
+    expect(roomOf(match).players).toHaveLength(2);
+    expect(roomOf(match).status).toBe("open");
+  });
+
+  it("deals only to connected players and lets the others rejoin the next lobby", async () => {
+    const match = await createMatch(3);
+    const room = roomOf(match);
+    match.sockets[1]!.disconnect();
+    await vi.waitFor(() => expect(room.players[1]!.connected).toBe(false));
+    const started = await emitAck(match.sockets[0]!, "room:start");
+    expect(started.room?.players.map(p => p.displayName)).toEqual(["P1", "P3"]);
+    expect(room.game?.players.map(p => p.id)).toEqual(["settings-test-p1", "settings-test-p3"]);
+    const returning = await socketFor(match.url, "settings-test-p2");
+    const join = () => emitAck(returning, "room:join", { roomCode: match.roomCode, displayName: "P2" });
+    expect((await join()).code).toBe("ROOM_NOT_READY");
+    await emitAck(match.sockets[2]!, "room:leave");
+    expect((await join()).ok).toBe(true);
+  });
+
   it("accepts valid host settings and rejects non-host or invalid settings", async () => {
     const match = await createMatch();
     const nonHost = await emitAck(match.sockets[1]!, "room:settings", { startingHand: 5 });

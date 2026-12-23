@@ -13,6 +13,7 @@ export function LobbyPanel({ player, onCharacter, room, isHost, onStart, onTrans
   const [menuPlayerId, setMenuPlayerId] = useState<string>();
   const [confirmKick, setConfirmKick] = useState<string>();
   const settings = { ...FALLBACK_SETTINGS, ...(room.settings ?? {}) };
+  const canStart = room.players.filter((candidate) => candidate.connected).length >= 2;
   const hostName = room.players.find((player) => player.isHost)?.displayName ?? "the host";
   const update = <K extends keyof RoomSettings>(key: K, value: RoomSettings[K]) => onSettings({ [key]: value } as RoomSettingsPatch);
 
@@ -31,7 +32,7 @@ export function LobbyPanel({ player, onCharacter, room, isHost, onStart, onTrans
           <button type="button" aria-pressed={rulesOpen} onClick={() => { setRulesOpen(true); setMenuPlayerId(undefined); }} className="rounded-button bg-white/10 px-3 py-1 text-sm font-bold aria-pressed:bg-white/20">Rules</button>
         </div>
         <section hidden={rulesOpen} className="min-h-0 space-y-2 rounded-panel border border-white/10 bg-black/10 p-2" aria-label="Players in the room">
-          <div className="flex items-center justify-between"><h2 className="m-0 text-xs font-extrabold uppercase tracking-[.12em] text-uno-muted">Players · {room.players.length}/{room.maxPlayers}</h2><span className="text-xs text-uno-muted">{room.players.length < 2 ? "Need one more" : "Ready"}</span></div>
+          <div className="flex items-center justify-between"><h2 className="m-0 text-xs font-extrabold uppercase tracking-[.12em] text-uno-muted">Players · {room.players.length}/{room.maxPlayers}</h2><span className="text-xs text-uno-muted">{!canStart ? "Need one more" : "Ready"}</span></div>
           <div className={`grid gap-2 ${room.players.length > 4 ? "grid-cols-2 [@media(max-height:479px)_and_(orientation:landscape)]:grid-cols-4" : "grid-cols-1"}`}>
             {room.players.map((player) => {
               const menuOpen = menuPlayerId === player.id && isHost && !player.isHost;
@@ -57,7 +58,7 @@ export function LobbyPanel({ player, onCharacter, room, isHost, onStart, onTrans
           </div>
         </section>
       </div>
-      {isHost ? <button type="button" data-layout-role="lobby-footer" disabled={room.players.length < 2} onClick={onStart} className="mx-auto min-h-11 w-full max-w-xs rounded-button bg-gradient-to-r from-[#ffd858] to-[#e8ae21] font-extrabold text-[#423100] shadow-lg disabled:cursor-not-allowed disabled:opacity-45">Start game <span aria-hidden="true">→</span></button> : <div className="mx-auto rounded-full border border-white/12 px-4 py-2 text-xs font-extrabold text-white/75">Waiting for {hostName} to start</div>}
+      {isHost ? <button type="button" data-layout-role="lobby-footer" disabled={!canStart} onClick={onStart} className="mx-auto min-h-11 w-full max-w-xs rounded-button bg-gradient-to-r from-[#ffd858] to-[#e8ae21] font-extrabold text-[#423100] shadow-lg disabled:cursor-not-allowed disabled:opacity-45">Start game <span aria-hidden="true">→</span></button> : <div className="mx-auto rounded-full border border-white/12 px-4 py-2 text-xs font-extrabold text-white/75">Waiting for {hostName} to start</div>}
     </div>
   );
 }
