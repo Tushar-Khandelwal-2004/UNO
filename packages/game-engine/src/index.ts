@@ -224,6 +224,14 @@ export function drawOne(state: GameState, playerId: string): Card {
   return lastCard;
 }
 
+export function skipOfflineTurn(state: GameState): void {
+  if (state.status !== "playing" || state.pendingSwapPlayerId || state.pendingDraw) {
+    throw new Error("Cannot skip this turn");
+  }
+  advanceTurn(state);
+  state.version += 1;
+}
+
 export function passTurn(state: GameState, playerId: string): void {
   if (state.status !== "playing") throw new Error("The game has finished");
   if (state.pendingSwapPlayerId) throw new Error("Choose a player to swap hands first");
