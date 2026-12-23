@@ -509,6 +509,11 @@ async function resultProof(browser: Browser) {
     await page.getByRole("button", { name: /Start game/ }).click();
     await expect(page.locator("main")).toHaveAttribute("data-screen", "game");
     const game = runtime.rooms.get(code)!.game!;
+    const menu = page.getByRole("button", { name: "Open room settings" });
+    await menu.click();
+    await expect(page.getByText("Draw until playable", { exact: true })).toBeVisible();
+    await expect(page.getByText("Seven and zero", { exact: true })).toBeVisible();
+    await menu.click();
     game.currentPlayerIndex = 1;
     game.currentColor = "red";
     game.players[1]!.hand = [
