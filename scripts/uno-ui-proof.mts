@@ -510,12 +510,22 @@ async function resultProof(browser: Browser) {
     await expect(page.locator("main")).toHaveAttribute("data-screen", "game");
     const game = runtime.rooms.get(code)!.game!;
     const menu = page.getByRole("button", { name: "Open room settings" });
+    await expect(menu).toBeVisible();
     await menu.click();
     await expect(page.getByText("Draw until playable", { exact: true })).toBeVisible();
     await expect(page.getByText("Seven and zero", { exact: true })).toBeVisible();
     await menu.click();
-    game.currentPlayerIndex = 1;
     game.currentColor = "red";
+    game.players[0]!.hand = [{ id: "held", color: "red", kind: "skip" }];
+    game.drawPile = [{ id: "drawn", color: "red", kind: "number", value: 1 }];
+    await page.reload();
+    await expect(page.locator('[data-layout-role="hand-zone"] [data-card-id="held"]')).toHaveAttribute("data-card-legal", "true");
+    await page.getByTestId("draw-action").click();
+    const legal = page.locator('[data-layout-role="hand-zone"] [data-card-legal="true"]');
+    await expect(legal).toHaveCount(1);
+    await expect(legal).toHaveAttribute("data-card-id", "drawn");
+    await page.getByTestId("draw-action").click();
+    await expect.poll(() => game.currentPlayerIndex).toBe(1);
     game.players[1]!.hand = [
       { id: "plus-two", color: "red", kind: "draw2" },
       { id: "last", color: "red", kind: "number", value: 5 },
