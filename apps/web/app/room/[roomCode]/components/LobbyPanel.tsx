@@ -4,16 +4,18 @@ import { CharacterFace, characterFor } from "./CharacterFace";
 
 import { useState } from "react";
 import { CharacterEditor } from "./CharacterEditor";
+import { botLevelSchema, type BotLevel } from "@uno/protocol";
 import type { Character, PublicPlayer, PublicRoom, RoomSettings, RoomSettingsPatch } from "@uno/protocol";
 
 const FALLBACK_SETTINGS: RoomSettings = { startingHand: 7, turnSeconds: 30, stackDrawCards: false, unoPenaltyCards: 4, drawUntilPlayable: false, sevenZero: false };
 
-export function LobbyPanel({ player, onCharacter, room, isHost, onStart, onTransferHost, onKick, onSettings, onCopy, onShare }: { player: PublicPlayer | undefined; onCharacter: (face: Character) => void; room: PublicRoom; isHost: boolean; onStart: () => void; onTransferHost: (playerId: string) => void; onKick: (playerId: string) => void; onSettings: (patch: RoomSettingsPatch) => void; onCopy: () => void; onShare: () => void }) {
+export function LobbyPanel({ player, onCharacter, room, isHost, onAddBot, onStart, onTransferHost, onKick, onSettings, onCopy, onShare }: { player: PublicPlayer | undefined; onCharacter: (face: Character) => void; room: PublicRoom; isHost: boolean; onAddBot: (level: BotLevel) => void; onStart: () => void; onTransferHost: (playerId: string) => void; onKick: (playerId: string) => void; onSettings: (patch: RoomSettingsPatch) => void; onCopy: () => void; onShare: () => void }) {
+  const [level, setLevel] = useState<BotLevel>("Dumb");
   const [rulesOpen, setRulesOpen] = useState(false);
   const [menuPlayerId, setMenuPlayerId] = useState<string>();
   const [confirmKick, setConfirmKick] = useState<string>();
   const settings = { ...FALLBACK_SETTINGS, ...(room.settings ?? {}) };
-  const canStart = room.players.filter((candidate) => candidate.connected).length >= 2;
+  const canStart = room.players.filter((candidate) => candidate.connected || candidate.botLevel).length >= 2;
   const hostName = room.players.find((player) => player.isHost)?.displayName ?? "the host";
   const update = <K extends keyof RoomSettings>(key: K, value: RoomSettings[K]) => onSettings({ [key]: value } as RoomSettingsPatch);
 
@@ -32,10 +34,27 @@ export function LobbyPanel({ player, onCharacter, room, isHost, onStart, onTrans
           <button type="button" aria-pressed={!rulesOpen} onClick={() => setRulesOpen(false)} className="rounded-button bg-white/10 px-3 py-1 text-sm font-bold aria-pressed:bg-white/20">Players</button>
           <button type="button" aria-pressed={rulesOpen} onClick={() => { setRulesOpen(true); setMenuPlayerId(undefined); }} className="rounded-button bg-white/10 px-3 py-1 text-sm font-bold aria-pressed:bg-white/20">Rules</button>
         </div>
-        <section hidden={rulesOpen} className="min-h-0 space-y-2 rounded-panel border border-white/10 bg-black/10 p-2" aria-label="Players in the room">
-          <div className="flex items-center justify-between"><h2 className="m-0 text-xs font-extrabold uppercase tracking-[.12em] text-uno-muted">Players · {room.players.length}/{room.maxPlayers}</h2><span className="text-xs text-uno-muted">{!canStart ? "Need one more" : "Ready"}</span></div>
-          <div className={`grid gap-2 ${room.players.length > 4 ? "grid-cols-2 [@media(max-height:479px)_and_(orientation:landscape)]:grid-cols-4" : "grid-cols-1"}`}>
+        <section hidden={rulesOpen} className="min-h-0 overflow-y-auto space-y-2 rounded-panel border border-white/10 bg-black/10 p-2" aria-label="Players in the room">
+          <div className="flex items-center justify-between"><h2 className="m-0 text-xs font-extrabold uppercase tracking-[.12em] text-uno-muted">Players · {room.players.length}/{room.maxPlayers}</h2>
+            {isHost && room.players.length < room.maxPlayers ? (
+              <div className="flex items-center gap-1 text-xs font-bold">
+                <select aria-label="Bot level" value={level} onChange={event => setLevel(botLevelSchema.parse(event.target.value))} className="rounded-lg bg-uno-panel px-1 py-2 text-white">
+                  {botLevelSchema.options.map(option => <option key={option}>{option}</option>)}
+                </select>
+                <button type="button" onClick={() => onAddBot(level)} className="rounded-button bg-uno-blue px-2 py-2 text-white hover:brightness-110">Add bot</button>
+              </div>
+            ) : <span className="text-xs text-uno-muted">{room.players.length === room.maxPlayers ? "Full" : canStart ? "Ready" : "Need one more"}</span>}
+          </div>
+          <div className={`grid gap-2 ${room.players.length > 4 ? "sm:grid-cols-2 [@media(max-height:479px)_and_(orientation:landscape)]:grid-cols-4" : "grid-cols-1"}`}>
             {room.players.map((player) => {
+              if (player.botLevel) return (
+                <div key={player.id} data-player-row={player.id} className="flex min-h-9 items-center gap-2 rounded-button border border-white/10 bg-black/15 px-2 text-xs font-extrabold">
+                  <span className="h-7 w-7 shrink-0"><CharacterFace face={characterFor(player)} /></span>
+                  <span className="min-w-0 flex-1 truncate">{player.displayName}</span>
+                  <span className="rounded-full bg-sky-400/15 px-2 py-1 text-[10px] uppercase text-sky-200">Bot · {player.botLevel}</span>
+                  {isHost && <button type="button" aria-label={`Remove bot ${player.displayName}`} className="px-1 py-2 text-red-300 hover:text-red-100" onClick={() => onKick(player.id)}>Remove</button>}
+                </div>
+              );
               const menuOpen = menuPlayerId === player.id && isHost && !player.isHost;
               return <div key={player.id} className="relative">
               <div data-player-row={player.id} aria-expanded={isHost && !player.isHost ? menuOpen : undefined} role={isHost && !player.isHost ? "button" : undefined} tabIndex={isHost && !player.isHost ? 0 : undefined} onClick={() => isHost && !player.isHost && setMenuPlayerId(menuOpen ? undefined : player.id)} onKeyDown={(event) => { if ((event.key === "Enter" || event.key === " ") && isHost && !player.isHost) { event.preventDefault(); setMenuPlayerId(menuOpen ? undefined : player.id); } }} className={`relative grid min-h-9 grid-cols-[28px_minmax(0,1fr)_auto] items-center gap-2 rounded-button border px-2 ${menuOpen ? "border-uno-accent bg-uno-accent/10" : "border-white/10 bg-black/15"}`}>

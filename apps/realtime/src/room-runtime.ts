@@ -14,6 +14,8 @@ import {
   type GameState,
 } from "@uno/game-engine";
 import {
+  addBotSchema,
+  type BotLevel,
   characterSchema,
   type Character,
   callUnoSchema,
@@ -59,6 +61,7 @@ export type RealtimeServerOptions = {
 };
 
 type RoomPlayer = {
+  botLevel?: BotLevel;
   character?: Character;
   id: string;
   socketId: string;
@@ -157,6 +160,7 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
       id: player.id,
       displayName: player.displayName,
       character: player.character,
+      botLevel: player.botLevel,
       isHost: player.id === room.hostId,
       connected: player.connected,
       cardCount: room.game?.players.find((candidate) => candidate.id === player.id)?.hand.length ?? 0,
@@ -256,6 +260,7 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
   function emitRoom(room: Room): void {
     transport.broadcast(room.code, "room:state", publicRoom(room));
     for (const player of room.players) {
+      if (player.botLevel) continue;
       const socket = transport.findSocket(player.socketId);
       if (!socket || !room.game) continue;
       socket.emit("player:hand", room.game.players.find((candidate) => candidate.id === player.id)?.hand ?? []);
@@ -493,6 +498,7 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
       if (room.kickedGuestIds.has(id)) return errorAck(ack, "ROOM_NOT_READY", "You were kicked from this room and cannot rejoin it.");
       if (room.status !== "open" && room.status !== "in_game") return errorAck(ack, "ROOM_NOT_READY", "This room is no longer accepting players.");
       const existing = roomPlayer(room, id);
+      if (existing?.botLevel) return errorAck(ack, "INVALID_INPUT", "That seat belongs to a bot.");
       if (existing) {
         joinSocketToRoom(socket, room, existing);
         ack({ ok: true, room: publicRoom(room) });
@@ -534,18 +540,38 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
       emitRoom(room);
     });
 
+    socket.on("room:add-bot", (payload: unknown, ack: Ack) => {
+      const room = roomForSocket(socket);
+      if (!room) return errorAck(ack, "NOT_IN_ROOM", "Join a room first.");
+      const host = ensureRoomPlayer(socket, room);
+      if (!host || host.id !== room.hostId) return errorAck(ack, "NOT_HOST", "Only the host can add bots.");
+      if (room.status !== "open") return errorAck(ack, "ROOM_NOT_READY", "Add bots in the lobby.");
+      const parsed = addBotSchema.safeParse(payload);
+      if (!parsed.success) return errorAck(ack, "INVALID_INPUT", "Choose a bot level.");
+      if (room.players.length >= MAX_PLAYERS) return errorAck(ack, "ROOM_FULL", "This room is full.");
+
+      const names = ["Pip", "Nova", "Mochi", "Bolt", "Ziggy", "Pixel", "Luna", "Orbit"];
+      const displayName = names.find(name => !room.players.some(p => p.displayName.toLowerCase() === name.toLowerCase()))!;
+      room.players.push({
+        id: "bot:" + crypto.randomUUID(), displayName, botLevel: parsed.data.level,
+        connected: false, socketId: "", unoCalled: false,
+      });
+      ack({ ok: true, room: publicRoom(room) });
+      emitRoom(room);
+    });
+
     socket.on("room:start", (ack: Ack) => {
       const room = roomForSocket(socket);
       if (!room) return errorAck(ack, "NOT_IN_ROOM", "Join a room first.");
       const player = ensureRoomPlayer(socket, room);
       if (!player || player.id !== room.hostId) return errorAck(ack, "NOT_HOST", "Only the host can start the match.");
       if (room.status !== "open") return errorAck(ack, "ROOM_NOT_READY", "The match has already started.");
-      const connected = room.players.filter((candidate) => candidate.connected);
-      if (connected.length < 2) return errorAck(ack, "ROOM_NOT_READY", "At least two connected players are required.");
+      const seats = room.players.filter((candidate) => candidate.connected || candidate.botLevel);
+      if (seats.length < 2) return errorAck(ack, "ROOM_NOT_READY", "At least two players are required.");
       for (const candidate of room.players) {
         if (!candidate.connected && candidate.reactionTimer) clock.clearTimeout(candidate.reactionTimer);
       }
-      room.players = connected;
+      room.players = seats;
       room.status = "in_game";
       room.lastWinner = undefined;
       room.game = createGame(room.players.map(({ id, displayName }) => ({ id, displayName })), { random, settings: room.settings });
@@ -576,6 +602,11 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
       if (parsed.data.targetPlayerId === host.id) return errorAck(ack, "INVALID_MOVE", "You cannot kick yourself.");
       const target = roomPlayer(room, parsed.data.targetPlayerId);
       if (!target) return errorAck(ack, "INVALID_INPUT", "That player is not in this room.");
+      if (target.botLevel) {
+        if (room.status !== "open") return errorAck(ack, "ROOM_NOT_READY", "Remove bots in the lobby.");
+        removeRoomPlayer(room, target.id, false);
+        return ack({ ok: true, room: publicRoom(room) });
+      }
       transport.findSocket(target.socketId)?.emit("room:kicked", { roomCode: room.code, reason: "You were kicked by the host." });
       removeRoomPlayer(room, target.id, true);
       ack({ ok: true, room: publicRoom(room) });
