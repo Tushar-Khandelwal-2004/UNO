@@ -18,6 +18,7 @@ import {
   callUnoSchema,
   createRoomSchema,
   joinRoomSchema,
+  playCardSchema,
   chatSchema,
   type ChatMessage,
   reactionSchema,
@@ -568,13 +569,13 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
       if (!room?.game) return errorAck(ack, "ROOM_NOT_READY", "The match has not started.");
       const player = ensureRoomPlayer(socket, room);
       if (!player) return errorAck(ack, "NOT_IN_ROOM", "Join a room first.");
-      if (!payload || typeof payload !== "object") return errorAck(ack, "INVALID_INPUT", "Choose a card.");
-      const cardId = "cardId" in payload && typeof payload.cardId === "string" ? payload.cardId : "";
-      const chosenColor = "chosenColor" in payload && typeof payload.chosenColor === "string" ? payload.chosenColor : undefined;
+      const parsed = playCardSchema.safeParse(payload);
+      if (!parsed.success) return errorAck(ack, "INVALID_INPUT", "Choose a valid card and color.");
+      const { cardId, chosenColor } = parsed.data;
       try {
         const previousPlayerId = getCurrentPlayer(room.game).id;
         const before = handSizes(room.game);
-        const result = playCard(room.game, player.id, cardId, chosenColor as "red" | "yellow" | "green" | "blue" | undefined);
+        const result = playCard(room.game, player.id, cardId, chosenColor);
         room.unoMissed = undefined;
         syncUnoAfterHandChanges(room, before);
         if (result.penaltyPlayerId && result.penaltyAmount) {
