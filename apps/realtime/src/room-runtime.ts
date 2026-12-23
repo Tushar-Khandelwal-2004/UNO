@@ -8,6 +8,7 @@ import {
   playCard,
   publicGameState,
   removePlayer,
+  skipOfflineTurn,
   swapHands,
   type GameSettings,
   type GameState,
@@ -33,6 +34,7 @@ import {
 
 const MAX_PLAYERS = 8;
 const ROOM_RETENTION_MS = 5 * 60 * 1000;
+const OFFLINE_TURN_GRACE_MS = 10_000;
 const HOST_DISCONNECT_GRACE_MS = 5_000;
 const REACTION_DURATION_MS = 3_000;
 const REACTION_COOLDOWN_MS = 1_000;
@@ -80,6 +82,7 @@ export type Room = {
   game?: GameState;
   lastWinner?: PublicRoom["lastWinner"];
   turnEndsAt?: number;
+  pausedTurnMs?: number;
   turnTimer?: TimeoutHandle;
   timerToken: number;
   unoMissed?: { playerId: string; openedAt: number };
@@ -186,15 +189,28 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
     if (room.turnTimer) clock.clearTimeout(room.turnTimer);
     room.turnTimer = undefined;
     room.turnEndsAt = undefined;
+    room.pausedTurnMs = undefined;
     room.timerToken += 1;
   }
 
-  function startTurnTimer(room: Room, deadlineOverride?: number): void {
+  function startTurnTimer(room: Room, remainingMs = room.settings.turnSeconds * 1000): void {
+    if (!room.game || room.game.status !== "playing") return clearTurnTimer(room);
+    const current = roomPlayer(room, getCurrentPlayer(room.game).id);
+    if (!current?.connected) {
+      scheduleTurnDeadline(room, clock.now() + OFFLINE_TURN_GRACE_MS, remainingMs);
+    } else if (room.settings.turnSeconds) {
+      scheduleTurnDeadline(room, clock.now() + remainingMs);
+    } else {
+      clearTurnTimer(room);
+    }
+  }
+
+  function scheduleTurnDeadline(room: Room, deadline: number, pausedTurnMs?: number): void {
     clearTurnTimer(room);
-    if (room.status !== "in_game" || !room.game || room.game.status !== "playing" || room.settings.turnSeconds === 0) return;
+    if (!room.game) return;
     const playerId = getCurrentPlayer(room.game).id;
-    const deadline = deadlineOverride ?? clock.now() + room.settings.turnSeconds * 1000;
     const token = room.timerToken;
+    room.pausedTurnMs = pausedTurnMs;
     room.turnEndsAt = deadline;
     debugTimer(`start player=${playerId} deadline=${deadline}`);
     room.turnTimer = clock.setTimeout(() => {
@@ -324,9 +340,7 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
 
   function handleTurnTimeout(room: Room, token: number): void {
     if (room.timerToken !== token || room.status !== "in_game" || !room.game || room.game.status !== "playing") return;
-    room.turnTimer = undefined;
-    room.turnEndsAt = undefined;
-    room.timerToken += 1;
+    clearTurnTimer(room);
     const current = getCurrentPlayer(room.game);
     const player = roomPlayer(room, current.id);
     if (!player) return;
@@ -340,14 +354,18 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
           syncUnoAfterHandChanges(room, before);
         }
         emitNotice(room, { type: "timeout", playerId: current.id, text: `${player.displayName} timed out; a random hand swap was chosen` });
+      } else if (!player.connected && !room.game.pendingDraw) {
+        skipOfflineTurn(room.game);
+        emitNotice(room, { type: "skip", playerId: current.id, text: `${player.displayName} is offline and was skipped` });
       } else if (room.game.drewThisTurn) {
         passTurn(room.game, current.id);
         emitNotice(room, { type: "timeout", playerId: current.id, text: `${player.displayName} timed out` });
       } else {
+        const amount = room.game.pendingDraw ?? 1;
         drawOne(room.game, current.id);
         updateHandAfterDraw(room, current.id);
         if (getCurrentPlayer(room.game).id === current.id) passTurn(room.game, current.id);
-        emitNotice(room, { type: "timeout", playerId: current.id, amount: 1, text: `${player.displayName} timed out and drew 1` });
+        emitNotice(room, { type: "timeout", playerId: current.id, amount, text: `${player.displayName} timed out and drew ${amount}` });
       }
       finishIfNeeded(room);
       if (room.status === "in_game") startTurnTimer(room);
@@ -366,6 +384,9 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
     }
     player.socketId = socket.id;
     player.connected = true;
+    if (room.game && room.pausedTurnMs !== undefined && getCurrentPlayer(room.game).id === player.id) {
+      startTurnTimer(room, room.pausedTurnMs);
+    }
     if (room.cleanupTimer) {
       clock.clearTimeout(room.cleanupTimer);
       room.cleanupTimer = undefined;
@@ -406,7 +427,6 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
     if (!target) return;
     const wasCurrent = room.game ? getCurrentPlayer(room.game).id === playerId : false;
     const hadPendingSwap = Boolean(room.game?.pendingSwapPlayerId);
-    const previousDeadline = room.turnEndsAt;
     if (rememberKick) room.kickedGuestIds.add(playerId);
     if (room.game) removePlayer(room.game, playerId);
     if (room.unoMissed?.playerId === playerId) room.unoMissed = undefined;
@@ -416,8 +436,8 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
     socketRooms.delete(target.socketId);
     if (playerId === room.hostId) transferHost(room);
     finishIfNeeded(room);
-    if (room.game?.status === "playing") {
-      startTurnTimer(room, wasCurrent || hadPendingSwap ? undefined : previousDeadline);
+    if (room.game?.status === "playing" && (wasCurrent || hadPendingSwap)) {
+      startTurnTimer(room);
     }
     emitRoom(room);
   }
@@ -697,6 +717,10 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
       if (!player || player.socketId !== socket.id) return;
       socketRooms.delete(socket.id);
       player.connected = false;
+      if (room.game && getCurrentPlayer(room.game).id === player.id) {
+        const remainingMs = room.turnEndsAt === undefined ? 0 : Math.max(0, room.turnEndsAt - clock.now());
+        startTurnTimer(room, remainingMs);
+      }
       if (player.id === room.hostId) scheduleHostTransfer(room);
       if (room.players.every((candidate) => !candidate.connected)) scheduleCleanup(room);
       emitRoom(room);
@@ -721,7 +745,10 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
       if (player.connected) socketRooms.set(player.socketId, room.code);
       if (player.reactionEndsAt !== undefined) scheduleReaction(room, player, player.reactionEndsAt);
     }
-    if (room.turnEndsAt !== undefined) startTurnTimer(room, room.turnEndsAt);
+    if (room.game?.status === "playing") {
+      if (room.turnEndsAt !== undefined) scheduleTurnDeadline(room, room.turnEndsAt, room.pausedTurnMs);
+      else startTurnTimer(room);
+    }
     if (room.hostTransferAt !== undefined) scheduleHostTransfer(room, room.hostTransferAt);
     if (room.cleanupAt !== undefined) scheduleCleanup(room, room.cleanupAt);
   }

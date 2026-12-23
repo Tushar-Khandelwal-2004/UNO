@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { io as connect, type Socket } from "socket.io-client";
 import { createRealtimeServer, type RealtimeServer, type Room } from "../../../apps/realtime/src/server.js";
+import { createRoomRuntime } from "../../../apps/realtime/src/room-runtime.js";
 import type { PublicRoom } from "@uno/protocol";
 
 type AckResult = { ok: boolean; room?: PublicRoom; code?: string; message?: string };
@@ -41,6 +42,15 @@ function roomOf(match: Match): Room {
   const room = match.runtime.rooms.get(match.roomCode);
   if (!room) throw new Error("room missing");
   return room;
+}
+
+async function disconnectPlayer(match: Match, index: number) {
+  const client = match.sockets[index]!;
+  const serverSocket = match.runtime.io.sockets.sockets.get(client.id!)!;
+  const disconnected = new Promise<void>(resolve => serverSocket.once("disconnect", () => resolve()));
+  client.disconnect();
+  await disconnected;
+  expect(roomOf(match).players[index]!.connected).toBe(false);
 }
 
 afterEach(async () => {
@@ -249,6 +259,96 @@ describe("room settings, kick, swap, and authoritative timers", () => {
     expect(reaction.ok).toBe(true);
     expect(room.turnEndsAt).toBe(deadline);
     expect(reaction.room?.game?.serverTime).toBeDefined();
+  });
+
+  it.each([0, 15] as const)("skips a disconnected player after ten seconds with a %i second timer", async (turnSeconds) => {
+    vi.useFakeTimers({ now: 0 });
+    const match = await createMatch(2, { turnSeconds });
+    await emitAck(match.sockets[0]!, "room:start");
+    const room = roomOf(match);
+    const game = room.game!;
+    const count = game.players[0]!.hand.length;
+    vi.advanceTimersByTime(12_000);
+    await disconnectPlayer(match, 0);
+    expect(room.turnEndsAt).toBe(22_000);
+    vi.advanceTimersByTime(9_999);
+    expect(game.currentPlayerIndex).toBe(0);
+    vi.advanceTimersByTime(1);
+    expect(game.currentPlayerIndex).toBe(1);
+    expect(game.players[0]!.hand).toHaveLength(count);
+    expect(room.turnEndsAt).toBe(turnSeconds ? 37_000 : undefined);
+  });
+
+  it.each([0, 15] as const)("resumes the remaining %i second timer on reconnect", async (turnSeconds) => {
+    vi.useFakeTimers({ now: 0 });
+    const match = await createMatch(2, { turnSeconds });
+    await emitAck(match.sockets[0]!, "room:start");
+    const room = roomOf(match);
+    vi.advanceTimersByTime(4_000);
+    await disconnectPlayer(match, 0);
+    vi.advanceTimersByTime(8_000);
+    const returning = await socketFor(match.url, "settings-test-p1");
+    expect((await emitAck(returning, "room:join", { roomCode: match.roomCode, displayName: "P1" })).ok).toBe(true);
+    expect(room.turnEndsAt).toBe(turnSeconds ? 23_000 : undefined);
+    vi.advanceTimersByTime(10_999);
+    expect(room.game!.currentPlayerIndex).toBe(0);
+    vi.advanceTimersByTime(1);
+    expect(room.game!.currentPlayerIndex).toBe(turnSeconds ? 1 : 0);
+  });
+
+  it("waits for an offline player's turn before starting grace and applies the whole stack", async () => {
+    vi.useFakeTimers({ now: 0 });
+    const match = await createMatch(2, { settings: { turnSeconds: 0, stackDrawCards: true } });
+    await emitAck(match.sockets[0]!, "room:start");
+    const room = roomOf(match);
+    const game = room.game!;
+    await disconnectPlayer(match, 1);
+    vi.advanceTimersByTime(20_000);
+    expect(room.turnEndsAt).toBeUndefined();
+    game.players[0]!.hand.push({ id: "stack", color: "red", kind: "draw2" });
+    game.pendingDraw = 2;
+    game.discardPile = [{ id: "top", color: "red", kind: "draw2" }];
+    game.currentColor = "red";
+    const count = game.players[1]!.hand.length;
+    expect((await emitAck(match.sockets[0]!, "game:play", { cardId: "stack" })).ok).toBe(true);
+    expect(room.turnEndsAt).toBe(30_000);
+    vi.advanceTimersByTime(10_000);
+    expect(game.players[1]!.hand).toHaveLength(count + 4);
+    expect(game.pendingDraw).toBeUndefined();
+    expect(game.currentPlayerIndex).toBe(0);
+  });
+
+  it("resolves an offline player's pending swap even without a turn timer", async () => {
+    vi.useFakeTimers({ now: 0 });
+    const match = await createMatch(3, { settings: { turnSeconds: 0, sevenZero: true }, random: () => 0 });
+    await emitAck(match.sockets[0]!, "room:start");
+    const game = roomOf(match).game!;
+    game.pendingSwapPlayerId = game.players[0]!.id;
+    const targetHand = game.players[1]!.hand;
+    await disconnectPlayer(match, 0);
+    vi.advanceTimersByTime(10_000);
+    expect(game.pendingSwapPlayerId).toBeUndefined();
+    expect(game.players[0]!.hand).toEqual(targetHand);
+    expect(game.currentPlayerIndex).toBe(1);
+  });
+
+  it("restores the original offline deadline from a serialized room with timers off", async () => {
+    vi.useFakeTimers({ now: 0 });
+    const match = await createMatch(2, { turnSeconds: 0 });
+    await emitAck(match.sockets[0]!, "room:start");
+    await disconnectPlayer(match, 0);
+    const room = roomOf(match);
+    vi.advanceTimersByTime(6_000);
+    const snapshot = JSON.stringify(room, (key, value) => key.endsWith("Timer") ? undefined : value);
+    clearTimeout(room.turnTimer);
+    const restored: Room = { ...JSON.parse(snapshot), kickedGuestIds: new Set() };
+    const runtime = createRoomRuntime({ findSocket: () => undefined, broadcast: () => {} });
+    runtime.restore(restored);
+    vi.advanceTimersByTime(3_999);
+    expect(restored.game!.currentPlayerIndex).toBe(0);
+    vi.advanceTimersByTime(1);
+    expect(restored.game!.currentPlayerIndex).toBe(1);
+    expect(restored.turnEndsAt).toBeUndefined();
   });
 
   it("fires a timeout once and clears it when the game ends", async () => {
