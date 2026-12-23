@@ -128,7 +128,7 @@
 .arcade-rules-board { margin-top:24px; border:1px solid white; border-radius:15px; background:#29292a; overflow:hidden; }
 .arcade-rule-row { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:12px; padding:12px 16px; }
 .arcade-rule-row + .arcade-rule-row { border-top:1px solid #ffffff60; }
-.arcade-rule-row .arcade-body { font-size:15px; }
+.arcade-rule-row .arcade-body { max-width:none; font-size:15px; }
 .arcade-rule-row select { min-height:44px; padding-inline:8px; border:1px solid white; border-radius:10px; background:black; color:white; }
 .arcade-rule-row select:hover { border-color:#f7c948; }
 .arcade-catch-scene { min-height:220px; display:grid; justify-items:center; align-content:center; gap:24px; padding:20px; text-align:center; }
