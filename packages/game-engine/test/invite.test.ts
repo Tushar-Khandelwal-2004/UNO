@@ -1,0 +1,25 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { sendInvite } from "../../../apps/web/app/room/[roomCode]/invite.js";
+
+const url = "https://playuno.xyz/room/0ABCDE";
+
+afterEach(() => { vi.unstubAllGlobals(); });
+
+describe("lobby invites", () => {
+  it("shares a message and link and ignores cancellation", async () => {
+    const share = vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new DOMException("Cancelled", "AbortError"));
+    const writeText = vi.fn();
+    vi.stubGlobal("navigator", { share, clipboard: { writeText } });
+    expect(await sendInvite(url, true)).toBeUndefined();
+    expect(share).toHaveBeenCalledWith({ text: expect.stringContaining("PlayUNO"), url });
+    expect(await sendInvite(url, true)).toBeUndefined();
+    expect(writeText).not.toHaveBeenCalled();
+  });
+
+  it("copies the link when sharing is unavailable", async () => {
+    const writeText = vi.fn();
+    vi.stubGlobal("navigator", { clipboard: { writeText } });
+    expect(await sendInvite(url, true)).toBe("Invite link copied.");
+    expect(writeText).toHaveBeenCalledWith(url);
+  });
+});
