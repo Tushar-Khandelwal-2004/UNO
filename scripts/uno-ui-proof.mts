@@ -502,6 +502,30 @@ async function catchProof(browser: Browser, viewport: Viewport) {
   }
 }
 
+async function inviteProof(browser: Browser) {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  try {
+    await page.goto(`${webUrl}/room/oABCDE`);
+    const input = page.locator('input[name="roomCode"]');
+    await expect(input).toHaveValue("0ABCDE");
+    await input.fill("oFGHJK");
+    await expect(input).toHaveValue("0FGHJK");
+    for (const invite of ["/room/OABCDE", "/?room=oABCDE"]) {
+      await input.fill("");
+      await input.evaluate((field, url) => {
+        const clipboardData = new DataTransfer();
+        clipboardData.setData("text/plain", url);
+        field.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
+      }, webUrl + invite);
+      await expect(input).toHaveValue("0ABCDE");
+    }
+    await expect(page.locator("#house-rules .arcade-rule-row")).toHaveCount(6);
+    await expect(page.locator("#house-rules aside")).toHaveCount(0);
+  } finally {
+    await page.close();
+  }
+}
+
 async function resultProof(browser: Browser) {
   const { page, context, code } = await newRoom(browser, { width: 1280, height: 720 });
   const guest = await join(ids[1]!, names[1]!, code);
@@ -567,6 +591,7 @@ async function run() {
     await expect(page.locator("[data-card-proof]")).toBeVisible();
     await page.screenshot({ path: path.join(output, "cards-all-types-64-80-96.png"), fullPage: true });
     await page.close();
+    await inviteProof(browser);
     await resultProof(browser);
     await timerProof(browser);
     await lobby(browser);
