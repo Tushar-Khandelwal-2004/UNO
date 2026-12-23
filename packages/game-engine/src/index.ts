@@ -154,6 +154,8 @@ export function canPlay(card: Card, topCard: Card, currentColor: CardColor, sett
 }
 
 export function isPlayable(card: Card, state: GameState): boolean {
+  // Draws append to the private hand, including the last card of a multi-card draw.
+  if (state.drewThisTurn && getCurrentPlayer(state).hand.at(-1)?.id !== card.id) return false;
   const topCard = state.discardPile[state.discardPile.length - 1];
   return Boolean(topCard && canPlay(card, topCard, state.currentColor, state.pendingDraw ? state.settings : { ...state.settings, stackDrawCards: false }));
 }

@@ -26,7 +26,7 @@ export default function Page() {
       <section>
         <h2 className="arcade-heading">What happens when you draw</h2>
         <p className="arcade-body">Suppose the pile shows a yellow 3 and you hold a blue 1 and a green 8. Take a card from the draw pile. Under the default rules, a red 6 ends your turn automatically because it matches neither yellow nor 3. You keep that card for later.</p>
-        <p className="arcade-body">Draw a yellow 6 instead and you have a choice. You can play it now or pass and keep it. You cannot keep tapping the pile to hunt for a better card. If you see several cards arrive on one draw, check whether the host enabled draw until playable or you picked up a penalty.</p>
+        <p className="arcade-body">Draw a yellow 6 instead and you have a choice. You can play the yellow 6 or pass and keep it. Once you draw, you cannot play a card you already held. You cannot keep tapping the pile to hunt for a better card. If you see several cards arrive on one draw, check whether the host enabled draw until playable or you picked up a penalty.</p>
       </section>
       <section id="action-cards" tabIndex={-1}>
         <h2 className="arcade-heading">Five action cards in play</h2>

@@ -41,7 +41,7 @@ export default function Page() {
       <section id="draw-until-playable" tabIndex={-1}>
         <h2 className="arcade-heading">Draw until playable</h2>
         <p className="arcade-body">Normally a draw that gives you no legal move ends your turn. Switch this on if you want a player who draws to keep looking for a match. The game takes the cards together, so you only need to use the draw pile once.</p>
-        <p className="arcade-body">On a red 6, imagine you draw a blue 3, a yellow 8 and a green 6 in that order. The first two stay in your hand. The green 6 matches by number, so drawing stops and you can play it. With the setting off, you would have stopped at the blue 3.</p>
+        <p className="arcade-body">On a red 6, imagine you draw a blue 3, a yellow 8 and a green 6 in that order. The first two stay in your hand. The green 6 matches by number, so drawing stops. You can play only that final card or pass and keep it. With the setting off, you would have stopped at the blue 3.</p>
         <p className="arcade-body">This option can make a single unlucky turn expensive. A stack is a separate debt. If you owe four cards, drawing a playable card halfway through that penalty does not cancel the rest.</p>
       </section>
       <section id="seven-zero" tabIndex={-1}>

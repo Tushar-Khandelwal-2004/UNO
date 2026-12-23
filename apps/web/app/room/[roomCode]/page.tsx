@@ -116,7 +116,11 @@ export default function RoomPage() {
   const cardWidth = handLayout.rowLayouts[0]?.cardWidth ?? viewport.cardWidth;
   const flightWidth = useRef(cardWidth);
   useEffect(() => { flightWidth.current = cardWidth; }, [cardWidth]);
-  const legalCardIds = useLegalCards(sortedHand, topCard, room?.game?.currentColor, canDraw, settings, room?.game?.pendingDraw);
+  // The server sends our private hand in draw order. The displayed hand is sorted.
+  const playableHand = room?.game?.drewThisTurn
+    ? (hand.length === player?.cardCount ? hand.slice(-1) : [])
+    : sortedHand;
+  const legalCardIds = useLegalCards(playableHand, topCard, room?.game?.currentColor, canDraw, settings, room?.game?.pendingDraw);
   const turnSeconds = getTurnSeconds(room?.game?.turnEndsAt, room?.game?.serverTime, now, currentPlayer?.connected === false ? 10 : settings.turnSeconds, clockOffset);
   const [unoPending, setUnoPending] = useState(false);
   const missedPlayer = room?.players.find((candidate) => candidate.id === room.game?.unoMissed?.playerId);
