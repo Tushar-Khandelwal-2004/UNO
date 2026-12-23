@@ -5,8 +5,10 @@ export async function sendInvite(url: string, share: boolean): Promise<string | 
       await navigator.share(invite);
       return;
     } catch (error) {
-      if (error instanceof DOMException && error.name === "AbortError") return;
-      if (!(error instanceof DOMException && error.name === "NotAllowedError")) return "Could not share the invite.";
+      if (error instanceof Error && error.name === "AbortError") return;
+      if (!(error instanceof Error) || !["NotAllowedError", "NotSupportedError"].includes(error.name)) {
+        return "Could not share the invite.";
+      }
     }
   }
   try {

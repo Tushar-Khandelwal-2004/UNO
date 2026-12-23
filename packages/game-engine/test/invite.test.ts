@@ -21,6 +21,15 @@ describe("lobby invites", () => {
     expect(writeText).not.toHaveBeenCalled();
   });
 
+  it("copies instead when the browser cannot share the invite", async () => {
+    const share = vi.fn();
+    const writeText = vi.fn();
+    vi.stubGlobal("navigator", { share, canShare: () => false, clipboard: { writeText } });
+    await sendInvite(url, true);
+    expect(share).not.toHaveBeenCalled();
+    expect(writeText).toHaveBeenCalledWith(url);
+  });
+
   it("copies the link when sharing is unavailable", async () => {
     const writeText = vi.fn();
     vi.stubGlobal("navigator", { clipboard: { writeText } });
