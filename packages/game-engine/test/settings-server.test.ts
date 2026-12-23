@@ -4,7 +4,7 @@ import { createRealtimeServer, type RealtimeServer, type Room } from "../../../a
 import type { PublicRoom } from "@uno/protocol";
 
 type AckResult = { ok: boolean; room?: PublicRoom; code?: string; message?: string };
-type Match = { runtime: RealtimeServer; sockets: Socket[]; roomCode: string };
+type Match = { url: string; runtime: RealtimeServer; sockets: Socket[]; roomCode: string };
 const openSockets: Socket[] = [];
 const runtimes: RealtimeServer[] = [];
 
@@ -34,7 +34,7 @@ async function createMatch(count = 3, options: Parameters<typeof createRealtimeS
     const joined = await emitAck(sockets[index]!, "room:join", { roomCode: created.room.code, displayName: `P${index + 1}` });
     if (!joined.ok) throw new Error(joined.message ?? "join failed");
   }
-  return { runtime, sockets, roomCode: created.room.code };
+  return { url, runtime, sockets, roomCode: created.room.code };
 }
 
 function roomOf(match: Match): Room {
@@ -129,24 +129,24 @@ describe("room settings, kick, swap, and authoritative timers", () => {
     expect(room.game?.players).toHaveLength(2);
   });
 
-  it("finishes and clears timers when the last opponent is kicked", async () => {
+  it.each(["leave", "kick"])("reopens the same room after a two-player %s", async (action) => {
     const match = await createMatch(2, { turnSeconds: 15 });
-    await emitAck(match.sockets[0]!, "room:start");
-    const kicked = await emitAck(match.sockets[0]!, "room:kick", { targetPlayerId: "settings-test-p2" });
-    expect(kicked.ok).toBe(true);
-    expect(roomOf(match).status).toBe("finished");
-    expect(roomOf(match).turnTimer).toBeUndefined();
-    expect(roomOf(match).turnEndsAt).toBeUndefined();
-  });
-
-  it("finishes and clears timers when a player leaves", async () => {
-    const match = await createMatch(2, { turnSeconds: 15 });
-    await emitAck(match.sockets[0]!, "room:start");
-    const left = await emitAck(match.sockets[0]!, "room:leave");
-    expect(left.ok).toBe(true);
-    expect(roomOf(match).status).toBe("finished");
-    expect(roomOf(match).turnTimer).toBeUndefined();
-    expect(roomOf(match).turnEndsAt).toBeUndefined();
+    const [host, guest] = match.sockets as [Socket, Socket];
+    await emitAck(host, "room:start");
+    const result = action === "leave"
+      ? await emitAck(host, "room:leave")
+      : await emitAck(host, "room:kick", { targetPlayerId: "settings-test-p2" });
+    const winner = action === "leave" ? guest : host;
+    const room = roomOf(match);
+    expect(result.ok).toBe(true);
+    expect(room.status).toBe("open");
+    expect(room.lastWinner).toEqual({ id: room.players[0]!.id, displayName: action === "leave" ? "P2" : "P1" });
+    expect(room.game).toBeUndefined();
+    expect(room.turnTimer).toBeUndefined();
+    expect(room.turnEndsAt).toBeUndefined();
+    const newcomer = await socketFor(match.url, "settings-test-new");
+    expect((await emitAck(newcomer, "room:join", { roomCode: match.roomCode, displayName: "New" })).ok).toBe(true);
+    expect((await emitAck(winner, "room:start")).ok).toBe(true);
   });
 
   it("supports a seven swap and enforces swap authorization", async () => {

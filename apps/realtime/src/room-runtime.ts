@@ -407,13 +407,8 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
     const socket = transport.findSocket(target.socketId);
     socket?.leave(room.code);
     socketRooms.delete(target.socketId);
-    if (room.game?.status === "finished" || room.players.length < 2) {
-      if (room.game) room.game.status = "finished";
-      room.status = room.game ? "finished" : room.status;
-      if (room.players.length === 0) room.game = undefined;
-      clearGameTimers(room);
-      if (room.status === "finished") scheduleCleanup(room);
-    } else if (room.game?.status === "playing") {
+    finishIfNeeded(room);
+    if (room.game?.status === "playing") {
       startTurnTimer(room, wasCurrent || hadPendingSwap ? undefined : previousDeadline);
     }
     emitRoom(room);
