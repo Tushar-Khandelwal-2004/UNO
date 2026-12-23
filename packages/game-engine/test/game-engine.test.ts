@@ -7,6 +7,7 @@ import {
   drawOne,
   isPlayable,
   passTurn,
+  skipOfflineTurn,
   playCard,
   publicGameState,
   removePlayer,
@@ -40,6 +41,19 @@ function seededRandom(seed: number): () => number {
 }
 
 describe("UNO game engine", () => {
+  it("skips an offline turn without letting a player pass before drawing", () => {
+    const state = testState([]);
+    const version = state.version;
+    expect(() => passTurn(state, "p1")).toThrow("You must draw before passing");
+    state.pendingDraw = 4;
+    expect(() => skipOfflineTurn(state)).toThrow();
+    state.pendingDraw = undefined;
+    skipOfflineTurn(state);
+    expect(state.currentPlayerIndex).toBe(1);
+    expect(state.version).toBe(version + 1);
+    expect(state.players[0]!.hand).toHaveLength(0);
+  });
+
   it("rejects an invalid wild color before changing the hand or discard pile", () => {
     const state = testState([{ id: "w", kind: "wild", color: "wild" }]);
     // @ts-expect-error Exercise the runtime guard with an untyped caller.
