@@ -321,6 +321,7 @@ export function playCard(
   if (cardIndex < 0) throw new Error("Card is not in the player's hand");
   const card = player.hand[cardIndex];
   if (!card || !isPlayable(card, state)) throw new Error("Card cannot be played");
+  if (chosenColor !== undefined && !COLORS.includes(chosenColor)) throw new Error("Invalid card color");
   if (card.color === "wild" && !chosenColor) throw new Error("A color must be chosen");
 
   player.hand.splice(cardIndex, 1);

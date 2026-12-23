@@ -127,6 +127,18 @@ describe("realtime server authoritative rules", () => {
     expect(room.game!.players.find((player) => player.id === currentPlayer.id)!.hand).toHaveLength(before + 1);
   });
 
+  it("rejects invalid wild colors and lets the player retry", async () => {
+    const match = await startMatch();
+    const room = roomOf(match.runtime, match.roomCode);
+    setCurrentPlayerHand(room, "server-test-p1", [{ id: "w", kind: "wild", color: "wild" }]);
+    for (const chosenColor of ["purple", "wild", 1, null]) {
+      const result = await emitAck(match.first, "game:play", { cardId: "w", chosenColor });
+      expect(result.code).toBe("INVALID_INPUT");
+      expect(room.game?.currentColor).toBe("red");
+    }
+    expect((await emitAck(match.first, "game:play", { cardId: "w", chosenColor: "blue" })).ok).toBe(true);
+  });
+
   it("wins on the last card without opening missed UNO", async () => {
     vi.useFakeTimers({ now: 0 });
     const match = await startMatch();

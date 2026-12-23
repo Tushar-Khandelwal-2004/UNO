@@ -502,6 +502,30 @@ async function catchProof(browser: Browser, viewport: Viewport) {
   }
 }
 
+async function resultProof(browser: Browser) {
+  const { page, context, code } = await newRoom(browser, { width: 1280, height: 720 });
+  const guest = await join(ids[1]!, names[1]!, code);
+  try {
+    await page.getByRole("button", { name: /Start game/ }).click();
+    await expect(page.locator("main")).toHaveAttribute("data-screen", "game");
+    const game = runtime.rooms.get(code)!.game!;
+    game.currentPlayerIndex = 1;
+    game.currentColor = "red";
+    game.players[1]!.hand = [{ id: "last", color: "red", kind: "number", value: 5 }];
+    await send(guest, "game:play", { cardId: "last" });
+    const result = page.getByRole("dialog", { name: "You lost" });
+    await expect(result).toContainText("Blair took the round.");
+    await result.getByText("Play again").click();
+    await expect(result).toBeHidden();
+    await page.reload();
+    await expect(page.locator("main")).toHaveAttribute("data-screen", "lobby");
+    await expect(result).toBeHidden();
+  } finally {
+    guest.close();
+    await context.close();
+  }
+}
+
 async function run() {
   assert(viewports.length, "Unknown proof viewport");
   await mkdir(output, { recursive: true });
@@ -520,6 +544,7 @@ async function run() {
     await expect(page.locator("[data-card-proof]")).toBeVisible();
     await page.screenshot({ path: path.join(output, "cards-all-types-64-80-96.png"), fullPage: true });
     await page.close();
+    await resultProof(browser);
     await timerProof(browser);
     await lobby(browser);
     for (const count of [2, 4, 8]) await game(browser, count);

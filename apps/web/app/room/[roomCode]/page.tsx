@@ -56,6 +56,7 @@ export default function RoomPage() {
   const params = useParams<{ roomCode: string }>();
   const router = useRouter();
   const code = String(params.roomCode ?? "").toUpperCase();
+  const [showResult, setShowResult] = useState(false);
   const [room, setRoom] = useState<PublicRoom | null>(null);
   const [hand, setHand] = useState<Card[]>([]);
   const [presentedHand, setPresentedHand] = useState<Card[]>([]);
@@ -233,6 +234,7 @@ export default function RoomPage() {
     };
     const updateRoom = (nextRoom: PublicRoom) => {
       if (nextRoom.status === "open" && roomRef.current?.game) {
+        setShowResult(Boolean(nextRoom.lastWinner));
         clearRoundTasks();
         handRef.current = [];
         dealKeyRef.current = "";
@@ -253,6 +255,7 @@ export default function RoomPage() {
         setPenalties({});
         setUnoBubbles({});
       }
+      if (nextRoom.game) setShowResult(false);
       roomRef.current = nextRoom;
       setRoom(nextRoom);
     };
@@ -558,7 +561,7 @@ export default function RoomPage() {
     <AnimationLayer flights={flights} onFlightDone={finishFlight} />
     <div className="sr-only" aria-live="polite">{isMyTurn ? "Your turn" : `Waiting for ${currentPlayer?.displayName ?? "the current player"}`}{error ? ` ${error}` : ""}</div>
     <Toast message={toast} />
-    {room.game?.winnerId ? <ResultOverlay winner={room.players.find((candidate) => candidate.id === room.game?.winnerId)?.displayName ?? "Player"} didWin={room.game.winnerId === guest} onHome={() => router.push("/")} /> : null}
+    {showResult && room.lastWinner ? <ResultOverlay winner={room.lastWinner.displayName} didWin={room.lastWinner.id === guest} onPlayAgain={() => setShowResult(false)} onHome={leaveRoom} /> : null}
     {pendingWild ? <WildColorPicker card={pendingWild} onCancel={() => setPendingWild(undefined)} onChoose={(chosenColor) => { setPendingWild(undefined); emitWithRoom("game:play", { cardId: pendingWild.id, chosenColor }); }} /> : null}
     {room.game?.pendingSwapPlayerId === guest ? <SwapPicker players={room.players.filter((candidate) => candidate.id !== guest)} onChoose={(targetPlayerId) => emitWithRoom("game:swap", { targetPlayerId })} /> : null}
     {kickCandidate ? <div role="dialog" aria-label="Confirm kick" className="fixed inset-0 z-[210] grid place-items-center bg-black/60 p-4"><div className="grid w-full max-w-xs gap-3 rounded-panel bg-uno-panel p-5 text-center shadow-panel"><h2 className="m-0 text-lg font-extrabold">Kick {room.players.find((candidate) => candidate.id === kickCandidate)?.displayName ?? "player"}?</h2><p className="m-0 text-sm text-uno-muted">They cannot rejoin this room.</p><div className="grid grid-cols-2 gap-2"><button type="button" className="min-h-10 rounded-button bg-white/10 font-extrabold text-white" onClick={() => setKickCandidate(undefined)}>Cancel</button><button type="button" className="min-h-10 rounded-button bg-red-600 font-extrabold text-white" onClick={confirmKick}>Kick</button></div></div></div> : null}

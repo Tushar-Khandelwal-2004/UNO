@@ -18,6 +18,7 @@ import {
   callUnoSchema,
   createRoomSchema,
   joinRoomSchema,
+  playCardSchema,
   chatSchema,
   type ChatMessage,
   reactionSchema,
@@ -72,7 +73,7 @@ type RoomPlayer = {
 export type Room = {
   code: string;
   status: PublicRoom["status"];
-  hostId: string;
+  hostId?: string;
   players: RoomPlayer[];
   settings: GameSettings;
   kickedGuestIds: Set<string>;
@@ -259,13 +260,15 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
   }
 
   function transferHost(room: Room): void {
-    const candidates = room.players.filter((player) => player.id !== room.hostId);
+    const candidates = room.players.filter((player) => player.connected && player.id !== room.hostId);
     const nextHost = candidates[Math.floor(random() * candidates.length)];
-    if (!nextHost) return scheduleCleanup(room);
+    if (!nextHost) {
+      if (!room.players.some((player) => player.id === room.hostId)) room.hostId = undefined;
+      return scheduleCleanup(room);
+    }
     room.hostId = nextHost.id;
     room.hostTransferTimer = undefined;
     room.hostTransferAt = undefined;
-    emitRoom(room);
   }
 
   function scheduleHostTransfer(room: Room, deadline = clock.now() + hostDisconnectGraceMs): void {
@@ -274,7 +277,10 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
     room.hostTransferTimer = clock.setTimeout(() => {
       room.hostTransferTimer = undefined;
       room.hostTransferAt = undefined;
-      if (!roomPlayer(room, room.hostId)?.connected) transferHost(room);
+      if (!room.hostId || !roomPlayer(room, room.hostId)?.connected) {
+        transferHost(room);
+        emitRoom(room);
+      }
     }, Math.max(0, deadline - clock.now()));
   }
 
@@ -365,6 +371,7 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
       room.cleanupTimer = undefined;
       room.cleanupAt = undefined;
     }
+    if (!room.hostTransferTimer && (!room.hostId || !roomPlayer(room, room.hostId)?.connected)) room.hostId = player.id;
     if (room.hostTransferTimer && player.id === room.hostId) {
       clock.clearTimeout(room.hostTransferTimer);
       room.hostTransferTimer = undefined;
@@ -407,13 +414,9 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
     const socket = transport.findSocket(target.socketId);
     socket?.leave(room.code);
     socketRooms.delete(target.socketId);
-    if (room.game?.status === "finished" || room.players.length < 2) {
-      if (room.game) room.game.status = "finished";
-      room.status = room.game ? "finished" : room.status;
-      if (room.players.length === 0) room.game = undefined;
-      clearGameTimers(room);
-      if (room.status === "finished") scheduleCleanup(room);
-    } else if (room.game?.status === "playing") {
+    if (playerId === room.hostId) transferHost(room);
+    finishIfNeeded(room);
+    if (room.game?.status === "playing") {
       startTurnTimer(room, wasCurrent || hadPendingSwap ? undefined : previousDeadline);
     }
     emitRoom(room);
@@ -532,7 +535,7 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
       const player = ensureRoomPlayer(socket, room);
       const parsed = transferHostSchema.safeParse(payload);
       if (!player || player.id !== room.hostId) return errorAck(ack, "NOT_HOST", "Only the host can transfer ownership.");
-      if (!parsed.success || !roomPlayer(room, parsed.data.playerId)) return errorAck(ack, "INVALID_INPUT", "Choose a player in this room.");
+      if (!parsed.success || !roomPlayer(room, parsed.data.playerId)?.connected) return errorAck(ack, "INVALID_INPUT", "Choose a connected player.");
       room.hostId = parsed.data.playerId;
       emitRoom(room);
       ack({ ok: true, room: publicRoom(room) });
@@ -557,10 +560,7 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
       const room = roomForSocket(socket);
       const player = room ? ensureRoomPlayer(socket, room) : undefined;
       if (!room || !player) return errorAck(ack, "NOT_IN_ROOM", "Join a room first.");
-      const wasHost = player.id === room.hostId;
       removeRoomPlayer(room, player.id, false);
-      if (wasHost && room.players.length > 0) transferHost(room);
-      if (room.players.length === 0) scheduleCleanup(room);
       ack({ ok: true, room: publicRoom(room) });
     });
 
@@ -569,13 +569,13 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
       if (!room?.game) return errorAck(ack, "ROOM_NOT_READY", "The match has not started.");
       const player = ensureRoomPlayer(socket, room);
       if (!player) return errorAck(ack, "NOT_IN_ROOM", "Join a room first.");
-      if (!payload || typeof payload !== "object") return errorAck(ack, "INVALID_INPUT", "Choose a card.");
-      const cardId = "cardId" in payload && typeof payload.cardId === "string" ? payload.cardId : "";
-      const chosenColor = "chosenColor" in payload && typeof payload.chosenColor === "string" ? payload.chosenColor : undefined;
+      const parsed = playCardSchema.safeParse(payload);
+      if (!parsed.success) return errorAck(ack, "INVALID_INPUT", "Choose a valid card and color.");
+      const { cardId, chosenColor } = parsed.data;
       try {
         const previousPlayerId = getCurrentPlayer(room.game).id;
         const before = handSizes(room.game);
-        const result = playCard(room.game, player.id, cardId, chosenColor as "red" | "yellow" | "green" | "blue" | undefined);
+        const result = playCard(room.game, player.id, cardId, chosenColor);
         room.unoMissed = undefined;
         syncUnoAfterHandChanges(room, before);
         if (result.penaltyPlayerId && result.penaltyAmount) {

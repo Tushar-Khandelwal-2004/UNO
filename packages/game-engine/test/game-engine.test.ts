@@ -40,6 +40,15 @@ function seededRandom(seed: number): () => number {
 }
 
 describe("UNO game engine", () => {
+  it("rejects an invalid wild color before changing the hand or discard pile", () => {
+    const state = testState([{ id: "w", kind: "wild", color: "wild" }]);
+    // @ts-expect-error Exercise the runtime guard with an untyped caller.
+    expect(() => playCard(state, "p1", "w", "purple")).toThrow("Invalid card color");
+    expect(state.players[0]!.hand).toHaveLength(1);
+    expect(state.discardPile).toHaveLength(1);
+    expect(state.currentColor).toBe("red");
+  });
+
   it("creates a 108-card deck", () => {
     expect(createDeck()).toHaveLength(108);
   });

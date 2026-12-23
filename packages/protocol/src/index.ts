@@ -33,6 +33,11 @@ export const joinRoomSchema = createRoomSchema.extend({
   roomCode: roomCodeSchema,
 });
 
+export const playCardSchema = z.object({
+  cardId: z.string().min(1),
+  chosenColor: z.enum(["red", "yellow", "green", "blue"]).optional(),
+}).strict();
+
 export const transferHostSchema = z.object({
   playerId: z.string().min(1),
 });
