@@ -511,7 +511,15 @@ async function resultProof(browser: Browser) {
     const game = runtime.rooms.get(code)!.game!;
     game.currentPlayerIndex = 1;
     game.currentColor = "red";
-    game.players[1]!.hand = [{ id: "last", color: "red", kind: "number", value: 5 }];
+    game.players[1]!.hand = [
+      { id: "plus-two", color: "red", kind: "draw2" },
+      { id: "last", color: "red", kind: "number", value: 5 },
+    ];
+    await send(guest, "game:play", { cardId: "plus-two" });
+    await expect(page.getByText("Alex draws 2", { exact: true })).toBeVisible();
+    await expect(page.getByText("Alex is skipped", { exact: true })).toBeVisible();
+    await page.waitForTimeout(1000);
+    await expect(page.getByText("Alex is skipped", { exact: true })).toBeVisible();
     await send(guest, "game:play", { cardId: "last" });
     const result = page.getByRole("dialog", { name: "You lost" });
     await expect(result).toContainText("Blair took the round.");
