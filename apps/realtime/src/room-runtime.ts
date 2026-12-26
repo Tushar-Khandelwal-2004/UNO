@@ -1,4 +1,4 @@
-import { strategies, type Memory, type Plan, rememberTop, exchangeClues } from "./bots.js";
+import { strategies, type Plan } from "./bots.js";
 import {
   createGame,
   DEFAULT_GAME_SETTINGS,
@@ -86,7 +86,6 @@ export type Room = {
   settings: GameSettings;
   kickedGuestIds: Set<string>;
   game?: GameState;
-  memory?: Memory;
   lastWinner?: PublicRoom["lastWinner"];
   turnEndsAt?: number;
   pausedTurnMs?: number;
@@ -268,9 +267,6 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
     if (room.game && !room.players.some(p => p.connected) && roomPlayer(room, getCurrentPlayer(room.game).id)?.botLevel) {
       clearTurnTimer(room);
     }
-    if (room.game && room.memory) {
-      rememberTop(room.memory, room.game.discardPile.at(-1)!.id, room.game.recycleCount ?? 0);
-    }
     transport.broadcast(room.code, "room:state", publicRoom(room));
     for (const player of room.players) {
       if (player.botLevel) continue;
@@ -345,7 +341,6 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
       room.lastWinner = { id: winner.id, displayName: winner.displayName };
       room.status = "open";
       room.game = undefined;
-      room.memory = undefined;
       clearGameTimers(room);
       for (const player of room.players) {
         player.unoCalled = false;
@@ -370,10 +365,11 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
         const targets = room.game.players.filter((candidate) => candidate.id !== room.game!.pendingSwapPlayerId);
         const target = targets[Math.floor(random() * targets.length)];
         if (target) {
-          swapMove(room, player, target.id);
-          emitNotice(room, { type: "timeout", playerId: current.id, text: player.displayName + " timed out; a random hand swap was chosen" });
-          return emitRoom(room);
+          const before = handSizes(room.game);
+          swapHands(room.game, room.game.pendingSwapPlayerId, target.id);
+          syncUnoAfterHandChanges(room, before);
         }
+        emitNotice(room, { type: "timeout", playerId: current.id, text: `${player.displayName} timed out; a random hand swap was chosen` });
       } else if (!player.connected && !room.game.pendingDraw) {
         skipOfflineTurn(room.game);
         emitNotice(room, { type: "skip", playerId: current.id, text: `${player.displayName} is offline and was skipped` });
@@ -449,7 +445,6 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
     const wasCurrent = room.game ? getCurrentPlayer(room.game).id === playerId : false;
     const hadPendingSwap = Boolean(room.game?.pendingSwapPlayerId);
     if (rememberKick) room.kickedGuestIds.add(playerId);
-    if (room.memory) room.memory.clues = room.memory.clues.filter(c => c.id !== playerId);
     if (room.game) removePlayer(room.game, playerId);
     if (room.unoMissed?.playerId === playerId) room.unoMissed = undefined;
     room.players = room.players.filter((player) => player.id !== playerId);
@@ -506,17 +501,6 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
     const previousPlayerId = getCurrentPlayer(room.game).id;
     const before = handSizes(room.game);
     const result = playCard(room.game, player.id, cardId, chosenColor);
-    const card = result.playedCard;
-    if (room.memory) {
-      const color = room.game.currentColor;
-      room.memory.clues = room.memory.clues.filter(c => c.id !== player.id || c.color !== color);
-    }
-    if (room.memory && room.game.status === "playing" && room.settings.sevenZero && card.kind === "number" && card.value === 0) {
-      const ids = room.game.players.map(p => p.id);
-      for (const clue of room.memory.clues) {
-        clue.id = ids[(ids.indexOf(clue.id) + room.game.direction + ids.length) % ids.length]!;
-      }
-    }
     room.unoMissed = undefined;
     syncUnoAfterHandChanges(room, before);
     if (result.penaltyPlayerId && result.penaltyAmount) {
@@ -538,14 +522,7 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
   function drawMove(room: Room, player: RoomPlayer) {
     if (!room.game) return;
     const previousPlayerId = getCurrentPlayer(room.game).id;
-    const color = room.game.currentColor;
-    const ordinary = !room.game.pendingDraw;
     drawOne(room.game, player.id);
-    if (room.memory && ordinary) {
-      const clues = room.memory.clues;
-      room.memory.clues = clues.filter(c => c.id !== player.id || c.color !== color);
-      room.memory.clues.push({ id: player.id, color });
-    }
     updateHandAfterDraw(room, player.id);
     syncTurnTimer(room, previousPlayerId);
   }
@@ -560,7 +537,6 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
     if (!room.game) return;
     const before = handSizes(room.game);
     swapHands(room.game, player.id, targetPlayerId);
-    if (room.memory) exchangeClues(room.memory, player.id, targetPlayerId);
     syncUnoAfterHandChanges(room, before);
     startTurnTimer(room);
   }
@@ -586,10 +562,8 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
       const legal = hand.filter(card => isPlayable(card, game));
       if (legal.length) {
         const choice = {
-          hand, legal, opponents, settings: room.settings, memory: room.memory,
+          hand, legal, opponents,
           sevenZero: game.settings.sevenZero, stacking: game.settings.stackDrawCards,
-          top: game.discardPile.at(-1)!, currentColor: game.currentColor,
-          pendingDraw: game.pendingDraw, drewThisTurn: game.drewThisTurn,
         };
         const plan: Plan = "plan" in strategy ? strategy.plan(choice, random) : { card: strategy.card(choice, random) };
         if (plan.draw && !game.drewThisTurn && !game.pendingDraw) {
@@ -704,7 +678,6 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
       room.players = seats;
       room.status = "in_game";
       room.lastWinner = undefined;
-      room.memory = room.players.some(p => p.botLevel === "Extreme") ? { clues: [], played: [], recycle: 0 } : undefined;
       room.game = createGame(room.players.map(({ id, displayName }) => ({ id, displayName })), { random, settings: room.settings });
       startTurnTimer(room);
       ack({ ok: true, room: publicRoom(room) });
@@ -883,7 +856,6 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
       if (player.reactionEndsAt !== undefined) scheduleReaction(room, player, player.reactionEndsAt);
     }
     if (room.game?.status === "playing") {
-      if (room.memory) rememberTop(room.memory, room.game.discardPile.at(-1)!.id, room.game.recycleCount ?? 0);
       if (room.turnEndsAt !== undefined) scheduleTurnDeadline(room, room.turnEndsAt, room.pausedTurnMs);
       else startTurnTimer(room);
     }

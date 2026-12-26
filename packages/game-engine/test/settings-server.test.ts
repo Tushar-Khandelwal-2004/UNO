@@ -467,10 +467,10 @@ describe("bot seats", () => {
     const match = await createMatch(2, { turnSeconds: 0 });
     const host = match.sockets[0]!;
     await disconnectPlayer(match, 1);
-    await emitAck(host, "room:add-bot", { level: "Extreme" });
+    await emitAck(host, "room:add-bot", { level: "Hard" });
     const start = await emitAck(host, "room:start");
     expect(start.room?.players).toHaveLength(2);
-    expect(start.room?.players[1]).toMatchObject({ connected: false, botLevel: "Extreme", isHost: false });
+    expect(start.room?.players[1]).toMatchObject({ connected: false, botLevel: "Hard", isHost: false });
     const room = roomOf(match);
     await emitAck(host, "game:draw");
     if (room.game!.drewThisTurn) await emitAck(host, "game:pass");
@@ -485,8 +485,6 @@ describe("bot seats", () => {
     const runtime = createRoomRuntime({ findSocket: () => undefined, broadcast: () => {} });
     const restored: Room = { ...JSON.parse(snapshot), kickedGuestIds: new Set() };
     runtime.restore(restored);
-    expect(restored.memory?.played).toEqual([room.game!.discardPile.at(-1)!.id]);
-    expect(restored.memory?.clues).toEqual([{ id: room.players[0]!.id, color: room.game!.currentColor }]);
     const version = room.game!.version;
     await disconnectPlayer(match, 0);
     vi.advanceTimersByTime(deadline - 751);

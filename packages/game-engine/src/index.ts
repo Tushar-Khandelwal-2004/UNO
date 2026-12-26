@@ -38,7 +38,6 @@ export interface GameState {
   settings: GameSettings;
   players: GamePlayer[];
   drawPile: Card[];
-  recycleCount?: number;
   discardPile: Card[];
   currentColor: CardColor;
   currentPlayerIndex: number;
@@ -148,9 +147,9 @@ export function getCurrentPlayer(state: GameState): GamePlayer {
 }
 
 export function canPlay(card: Card, topCard: Card, currentColor: CardColor, settings: Partial<GameSettings> = {}): boolean {
-  const stack = settings.stackDrawCards ?? DEFAULT_GAME_SETTINGS.stackDrawCards;
-  if (stack && topCard.kind === "draw2") return card.kind === "draw2";
-  if (stack && topCard.kind === "wildDraw4") return card.kind === "wildDraw4";
+  const resolved = normalizeSettings(settings);
+  if (resolved.stackDrawCards && topCard.kind === "draw2") return card.kind === "draw2";
+  if (resolved.stackDrawCards && topCard.kind === "wildDraw4") return card.kind === "wildDraw4";
   return card.color === "wild" || card.color === currentColor || card.kind === topCard.kind && card.value === topCard.value;
 }
 
@@ -158,7 +157,7 @@ export function isPlayable(card: Card, state: GameState): boolean {
   // Draws append to the private hand, including the last card of a multi-card draw.
   if (state.drewThisTurn && getCurrentPlayer(state).hand.at(-1)?.id !== card.id) return false;
   const topCard = state.discardPile[state.discardPile.length - 1];
-  return Boolean(topCard && canPlay(card, topCard, state.currentColor, state.pendingDraw ? state.settings : DEFAULT_GAME_SETTINGS));
+  return Boolean(topCard && canPlay(card, topCard, state.currentColor, state.pendingDraw ? state.settings : { ...state.settings, stackDrawCards: false }));
 }
 
 function nextIndex(state: GameState, steps = 1): number {
@@ -170,7 +169,6 @@ function refillDrawPile(state: GameState, requiredCount: number): void {
   if (state.drawPile.length >= requiredCount) return;
   const topCard = state.discardPile[state.discardPile.length - 1];
   if (state.discardPile.length > 1) {
-    state.recycleCount = (state.recycleCount ?? 0) + 1;
     const recycled = state.discardPile.slice(0, -1);
     state.discardPile = topCard ? [topCard] : [];
     state.drawPile.push(...shuffle(recycled, state.random ?? Math.random));

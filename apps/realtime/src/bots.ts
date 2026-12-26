@@ -1,22 +1,15 @@
-import { rolloutPlan } from "./rollouts.js";
-import type { Card, CardColor, GameSettings } from "@uno/game-engine";
+import type { Card, CardColor } from "@uno/game-engine";
 import type { BotLevel } from "@uno/protocol";
 
 type Color = Exclude<CardColor, "wild">;
 type Random = () => number;
 type Opponent = { id: string; cardCount: number };
-export type Choice = {
-  settings: GameSettings;
-  top: Card;
-  currentColor: CardColor;
-  pendingDraw?: number;
-  drewThisTurn: boolean;
+type Choice = {
   hand: readonly Card[];
   legal: readonly Card[];
   opponents: Opponent[];
   sevenZero: boolean;
   stacking: boolean;
-  memory?: Memory;
 };
 type Strategy = {
   swap: (others: Opponent[], random: Random) => Opponent;
@@ -70,48 +63,7 @@ const moderate: Strategy = {
   catchChance: 0.65,
 };
 
-export type Memory = {
-  clues: { id: string; color: CardColor }[];
-  played: string[];
-  recycle: number;
-};
-
-export function rememberTop(memory: Memory, id: string, recycle: number) {
-  if (recycle !== memory.recycle) {
-    memory.played = [];
-    memory.recycle = recycle;
-  }
-  if (memory.played.at(-1) !== id) memory.played.push(id);
-}
-
-export function exchangeClues(memory: Memory, a: string, b: string) {
-  for (const clue of memory.clues) {
-    if (clue.id === a) clue.id = b;
-    else if (clue.id === b) clue.id = a;
-  }
-}
-
 export type Plan = { card: Card; color?: Color; draw?: boolean };
-
-// Search only guaranteed extra turns. Limit the depth and nodes even for large hands.
-function finishChain({ hand, legal, stacking, opponents }: Choice): Plan | undefined {
-  if (opponents.length !== 1 || hand.length > 6) return;
-  let budget = 80;
-  function search(cards: readonly Card[], options: readonly Card[]): Plan | undefined {
-    if (--budget < 0) return;
-    for (const card of options) {
-      if (cards.length === 1) return { card, color: "red" };
-      if (card.kind !== "skip" && card.kind !== "reverse" &&
-          (stacking || (card.kind !== "draw2" && card.kind !== "wildDraw4"))) continue;
-      const rest = cards.filter(c => c !== card);
-      const choices = rest.filter(c => card.color === "wild" || c.color === "wild" ||
-        c.color === card.color || c.kind === card.kind);
-      const follow = search(rest, choices);
-      if (follow) return { card, color: follow.card.color === "wild" ? "red" : follow.card.color };
-    }
-  }
-  return search(hand, legal);
-}
 
 function planTurn(choice: Choice): Plan {
   const { hand, legal, opponents, sevenZero, stacking } = choice;
@@ -174,11 +126,4 @@ const hard = {
   catchChance: 0.99,
 };
 
-const extreme: Strategy = {
-  ...hard,
-  plan: (choice, random) => finishChain(choice) ?? rolloutPlan(choice, planTurn(choice), random),
-  callChance: 1,
-  catchChance: 1,
-};
-
-export const strategies: Record<BotLevel, Strategy> = { Dumb: dumb, Moderate: moderate, Hard: hard, Extreme: extreme };
+export const strategies: Record<BotLevel, Strategy> = { Dumb: dumb, Moderate: moderate, Hard: hard };
