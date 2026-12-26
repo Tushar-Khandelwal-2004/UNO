@@ -148,9 +148,9 @@ export function getCurrentPlayer(state: GameState): GamePlayer {
 }
 
 export function canPlay(card: Card, topCard: Card, currentColor: CardColor, settings: Partial<GameSettings> = {}): boolean {
-  const resolved = normalizeSettings(settings);
-  if (resolved.stackDrawCards && topCard.kind === "draw2") return card.kind === "draw2";
-  if (resolved.stackDrawCards && topCard.kind === "wildDraw4") return card.kind === "wildDraw4";
+  const stack = settings.stackDrawCards ?? DEFAULT_GAME_SETTINGS.stackDrawCards;
+  if (stack && topCard.kind === "draw2") return card.kind === "draw2";
+  if (stack && topCard.kind === "wildDraw4") return card.kind === "wildDraw4";
   return card.color === "wild" || card.color === currentColor || card.kind === topCard.kind && card.value === topCard.value;
 }
 
@@ -158,7 +158,7 @@ export function isPlayable(card: Card, state: GameState): boolean {
   // Draws append to the private hand, including the last card of a multi-card draw.
   if (state.drewThisTurn && getCurrentPlayer(state).hand.at(-1)?.id !== card.id) return false;
   const topCard = state.discardPile[state.discardPile.length - 1];
-  return Boolean(topCard && canPlay(card, topCard, state.currentColor, state.pendingDraw ? state.settings : { ...state.settings, stackDrawCards: false }));
+  return Boolean(topCard && canPlay(card, topCard, state.currentColor, state.pendingDraw ? state.settings : DEFAULT_GAME_SETTINGS));
 }
 
 function nextIndex(state: GameState, steps = 1): number {

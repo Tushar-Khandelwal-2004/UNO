@@ -1,10 +1,16 @@
-import { createDeck, type Card, type CardColor } from "@uno/game-engine";
+import { rolloutPlan } from "./rollouts.js";
+import type { Card, CardColor, GameSettings } from "@uno/game-engine";
 import type { BotLevel } from "@uno/protocol";
 
 type Color = Exclude<CardColor, "wild">;
 type Random = () => number;
 type Opponent = { id: string; cardCount: number };
-type Choice = {
+export type Choice = {
+  settings: GameSettings;
+  top: Card;
+  currentColor: CardColor;
+  pendingDraw?: number;
+  drewThisTurn: boolean;
   hand: readonly Card[];
   legal: readonly Card[];
   opponents: Opponent[];
@@ -86,29 +92,6 @@ export function exchangeClues(memory: Memory, a: string, b: string) {
 }
 
 export type Plan = { card: Card; color?: Color; draw?: boolean };
-const deck = createDeck();
-
-// Draws are evidence, not proof. Occasionally keep a card in a colour the seat drew on.
-function sampleHands({ memory, hand, opponents }: Choice, random: Random) {
-  const next = opponents[0]!;
-  const weak = new Set(memory?.clues.filter(c => c.id === next.id).map(c => c.color));
-  const seen = new Set(memory?.played);
-  for (const card of hand) seen.add(card.id);
-  const pool = deck.filter(card => !seen.has(card.id));
-  const size = Math.min(next.cardCount, 10, pool.length);
-  const samples: Card[][] = [];
-  for (let i = 0; i < 24 && size; i++) {
-    const sample: Card[] = [];
-    for (let j = 0; j < size; j++) {
-      let k = j + Math.floor(random() * (pool.length - j));
-      if (weak.has(pool[k]!.color) && random() < 0.9) k = j + Math.floor(random() * (pool.length - j));
-      [pool[j], pool[k]] = [pool[k]!, pool[j]!];
-      sample.push(pool[j]!);
-    }
-    samples.push(sample);
-  }
-  return samples;
-}
 
 // Search only guaranteed extra turns. Limit the depth and nodes even for large hands.
 function finishChain({ hand, legal, stacking, opponents }: Choice): Plan | undefined {
@@ -130,7 +113,7 @@ function finishChain({ hand, legal, stacking, opponents }: Choice): Plan | undef
   return search(hand, legal);
 }
 
-function planTurn(choice: Choice, samples?: Card[][]): Plan {
+function planTurn(choice: Choice): Plan {
   const { hand, legal, opponents, sevenZero, stacking } = choice;
   const next = opponents[0]!;
   const duel = opponents.length === 1;
@@ -173,37 +156,6 @@ function planTurn(choice: Choice, samples?: Card[][]): Plan {
       }
       if (swap) score = gain * 12 - (remaining === 1 ? 50 : 3);
       if (wild && support && draw && duel && remaining <= 2 && !stacking) score += 40;
-      if (samples && !swap) {
-        if (skip && duel) {
-          score += follow ? 7 : -12;
-          if (remaining === 1 && follow) score = 150;
-        } else if (samples.length) {
-          let value = 0;
-          for (const sample of samples) {
-            // Assume the next player takes their strongest reply. A failed stack
-            // forces the penalty, while a failed ordinary play can still draw.
-            let worst = draw && stacking ? 16 : threat ? 24 : 10;
-            for (const reply of sample) {
-              if (draw && stacking ? reply.kind !== card.kind :
-                reply.color !== "wild" && reply.color !== color &&
-                (reply.kind !== card.kind || reply.value !== card.value)) continue;
-              if (sample.length === 1) { worst = -80; break; }
-              const attack = reply.kind === "draw2" || reply.kind === "wildDraw4";
-              const losesTurn = attack || reply.kind === "skip" || (duel && reply.kind === "reverse");
-              const canAnswer = counts.get(reply.color) || (counts.get("wild") ?? 0) > Number(wild);
-              worst = Math.min(worst, attack ? -18 : losesTurn ? -10 : canAnswer ? 1 : -5);
-            }
-            value += worst;
-          }
-          score += value / samples.length;
-        }
-        if (remaining === 1 && follow) score += 12;
-        if (remaining > 1 && wild && !threat) score -= 12;
-        // With a wild left we can always go out. Avoid changing hands or spending it early.
-        if (remaining === 1 && !wild && counts.get("wild")) score += 24;
-        if (draw && stacking && next.cardCount === 1) score += 10;
-        if (choice.memory?.clues.some(c => c.id === next.id && c.color === color)) score += 10;
-      }
       if (score > high) {
         best = { card, color, draw: swap && remaining > 0 && (remaining === 1 || gain < -1) };
         high = score;
@@ -222,7 +174,7 @@ const hard = {
 
 const extreme: Strategy = {
   ...hard,
-  plan: (choice, random) => finishChain(choice) ?? planTurn(choice, sampleHands(choice, random)),
+  plan: (choice, random) => finishChain(choice) ?? rolloutPlan(choice, planTurn(choice), random),
   callChance: 1,
   catchChance: 1,
 };

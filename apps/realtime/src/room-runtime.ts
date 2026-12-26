@@ -585,7 +585,12 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
     } else {
       const legal = hand.filter(card => isPlayable(card, game));
       if (legal.length) {
-        const choice = { hand, legal, opponents, sevenZero: game.settings.sevenZero, stacking: game.settings.stackDrawCards, memory: room.memory };
+        const choice = {
+          hand, legal, opponents, settings: room.settings, memory: room.memory,
+          sevenZero: game.settings.sevenZero, stacking: game.settings.stackDrawCards,
+          top: game.discardPile.at(-1)!, currentColor: game.currentColor,
+          pendingDraw: game.pendingDraw, drewThisTurn: game.drewThisTurn,
+        };
         const plan: Plan = "plan" in strategy ? strategy.plan(choice, random) : { card: strategy.card(choice, random) };
         if (plan.draw && !game.drewThisTurn && !game.pendingDraw) {
           drawMove(room, player);
