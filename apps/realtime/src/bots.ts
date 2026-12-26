@@ -120,7 +120,7 @@ function planTurn(choice: Choice): Plan {
   const remaining = hand.length - 1;
   const counts = new Map<CardColor, number>();
   for (const card of hand) counts.set(card.color, (counts.get(card.color) ?? 0) + 1);
-  const threat = next.cardCount <= 2;
+  const threat = next.cardCount <= 1;
   const bestSwap = smallest(opponents);
   let best: Plan = { card: legal[0]! };
   let high = -Infinity;
@@ -144,20 +144,22 @@ function planTurn(choice: Choice): Plan {
       if (duel && remaining === 2 && card.kind === "number" &&
           hand.some(c => c.color === color && (c.kind === "skip" || c.kind === "reverse"))) score += 10;
       if (draw) score += threat ? 26 : wild ? -4 : 6;
+      // A successful stack leaves a matching last card ready to go out.
+      if (duel && remaining === 1 && draw && stacking && support) score += 70;
       if (skip) score += threat ? 16 : 5;
       const follow = support || (counts.get("wild") ?? 0) > Number(wild) ||
         hand.some(c => c !== card && c.kind === card.kind && c.value === card.value);
       if (duel && skip && follow && remaining <= 2) score += 22;
-      if (remaining <= 2 && !follow) score -= 5;
+      if (!follow) score -= 10;
       if (remaining === 1 && wild && !skip) score -= 20;
       if (duel && remaining === 1 && skip && follow) score = 120;
       if (card.kind === "reverse" && !duel) {
         score += (threat ? 9 : 0) - (opponents.at(-1)!.cardCount <= 2 ? 12 : 0);
       }
-      if (swap) score = gain * 12 - (remaining === 1 ? 50 : 3);
+      if (swap) score = gain * 12 - (remaining === 1 ? 50 : 3) - 10 * (counts.get("wild") ?? 0);
       if (wild && support && draw && duel && remaining <= 2 && !stacking) score += 40;
       if (score > high) {
-        best = { card, color, draw: swap && remaining > 0 && (remaining === 1 || gain < -1) };
+        best = { card, color, draw: swap && remaining > 0 && (remaining === 1 || gain < -3) };
         high = score;
       }
     }
@@ -168,8 +170,8 @@ function planTurn(choice: Choice): Plan {
 const hard = {
   swap: smallest,
   plan: (choice: Choice) => planTurn(choice),
-  callChance: 0.98,
-  catchChance: 0.92,
+  callChance: 0.995,
+  catchChance: 0.99,
 };
 
 const extreme: Strategy = {
