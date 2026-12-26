@@ -431,3 +431,73 @@ describe("room settings, kick, swap, and authoritative timers", () => {
 function getCurrentPlayerId(room: Room): string {
   return room.game!.players[room.game!.currentPlayerIndex]!.id;
 }
+
+describe("bot seats", () => {
+  it("reserves seats, checks levels and limits changes to the lobby host", async () => {
+    const match = await createMatch(2);
+    const [host, guest] = match.sockets as [Socket, Socket];
+    const add = (level: string) => emitAck(host, "room:add-bot", { level });
+    expect((await emitAck(guest, "room:add-bot", { level: "Dumb" })).code).toBe("NOT_HOST");
+    expect((await add("Hard")).code).toBe("INVALID_INPUT");
+    for (let i = 0; i < 6; i++) expect((await add(i % 2 ? "Dumb" : "Moderate")).ok).toBe(true);
+    const room = roomOf(match);
+    const bot = room.players[2]!;
+    expect(new Set(room.players.map(p => p.displayName)).size).toBe(8);
+    expect(room.players.filter(p => p.connected)).toHaveLength(2);
+    expect((await add("Dumb")).code).toBe("ROOM_FULL");
+    const late = await socketFor(match.url, "late-guest");
+    const join = () => emitAck(late, "room:join", { roomCode: match.roomCode, displayName: "Late" });
+    expect((await join()).code).toBe("ROOM_FULL");
+    const impostor = await socketFor(match.url, bot.id);
+    expect((await emitAck(impostor, "room:join", { roomCode: match.roomCode, displayName: "Test" })).ok).toBe(false);
+    expect((await emitAck(host, "room:transfer-host", { playerId: bot.id })).ok).toBe(false);
+    const remove = (socket: Socket, targetPlayerId: string) => emitAck(socket, "room:kick", { targetPlayerId });
+    expect((await remove(guest, bot.id)).code).toBe("NOT_HOST");
+    expect((await remove(host, bot.id)).ok).toBe(true);
+    expect((await join()).ok).toBe(true);
+    expect((await emitAck(host, "room:start")).ok).toBe(true);
+    expect((await add("Dumb")).code).toBe("ROOM_NOT_READY");
+    expect((await remove(host, room.players[2]!.id)).code).toBe("ROOM_NOT_READY");
+    await emitAck(host, "room:leave");
+    expect(room.players.find(p => p.id === room.hostId)?.connected).toBe(true);
+  });
+
+  it("keeps a bot at start, restores its deadline, pauses, resumes and expires", async () => {
+    vi.useFakeTimers({ now: 0 });
+    const match = await createMatch(2, { turnSeconds: 0 });
+    const host = match.sockets[0]!;
+    await disconnectPlayer(match, 1);
+    await emitAck(host, "room:add-bot", { level: "Moderate" });
+    const start = await emitAck(host, "room:start");
+    expect(start.room?.players).toHaveLength(2);
+    expect(start.room?.players[1]).toMatchObject({ connected: false, botLevel: "Moderate", isHost: false });
+    const room = roomOf(match);
+    await emitAck(host, "game:draw");
+    if (room.game!.drewThisTurn) await emitAck(host, "game:pass");
+    const deadline = room.turnEndsAt!;
+    expect(deadline).toBeGreaterThanOrEqual(1000);
+    expect(deadline).toBeLessThanOrEqual(2000);
+    vi.advanceTimersByTime(750);
+    const snapshot = JSON.stringify(room, (key, value) => key.endsWith("Timer") ? undefined : value);
+    const runtime = createRoomRuntime({ findSocket: () => undefined, broadcast: () => {} });
+    const restored: Room = { ...JSON.parse(snapshot), kickedGuestIds: new Set() };
+    runtime.restore(restored);
+    const version = room.game!.version;
+    await disconnectPlayer(match, 0);
+    vi.advanceTimersByTime(deadline - 751);
+    expect(restored.game!.version).toBe(version);
+    vi.advanceTimersByTime(1);
+    expect(restored.game!.version).toBeGreaterThan(version);
+    runtime.clearRoomTimers(restored);
+    vi.advanceTimersByTime(10000);
+    expect(room.game!.version).toBe(version);
+    const rejoined = await socketFor(match.url, room.players[0]!.id);
+    expect((await emitAck(rejoined, "room:join", { roomCode: room.code, displayName: "P1" })).ok).toBe(true);
+    vi.advanceTimersByTime(2000);
+    expect(room.game!.version).toBeGreaterThan(version);
+    match.sockets[0] = rejoined;
+    await disconnectPlayer(match, 0);
+    vi.advanceTimersByTime(300000);
+    expect(match.runtime.rooms.has(room.code)).toBe(false);
+  });
+});
