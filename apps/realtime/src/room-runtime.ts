@@ -206,7 +206,9 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
     const current = roomPlayer(room, getCurrentPlayer(room.game).id);
     if (current?.botLevel) {
       if (!room.players.some(p => p.connected)) return clearTurnTimer(room);
-      scheduleTurnDeadline(room, clock.now() + 1000 + Math.floor(random() * 1000));
+      // The opening deal and discard flip take about 1.7 seconds.
+      const minimum = current.botLevel === "Ultimate" && room.game.version === 1 ? 1850 : 1000;
+      scheduleTurnDeadline(room, clock.now() + minimum + Math.floor(random() * (2000 - minimum)));
     } else if (!current?.connected) {
       scheduleTurnDeadline(room, clock.now() + OFFLINE_TURN_GRACE_MS, remainingMs);
     } else if (room.settings.turnSeconds) {
