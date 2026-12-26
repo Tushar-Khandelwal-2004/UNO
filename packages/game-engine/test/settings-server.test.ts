@@ -438,7 +438,7 @@ describe("bot seats", () => {
     const [host, guest] = match.sockets as [Socket, Socket];
     const add = (level: string) => emitAck(host, "room:add-bot", { level });
     expect((await emitAck(guest, "room:add-bot", { level: "Dumb" })).code).toBe("NOT_HOST");
-    expect((await add("Hard")).code).toBe("INVALID_INPUT");
+    expect((await add("Ultimate")).code).toBe("INVALID_INPUT");
     for (let i = 0; i < 6; i++) expect((await add(i % 2 ? "Dumb" : "Moderate")).ok).toBe(true);
     const room = roomOf(match);
     const bot = room.players[2]!;
@@ -474,6 +474,9 @@ describe("bot seats", () => {
     const room = roomOf(match);
     await emitAck(host, "game:draw");
     if (room.game!.drewThisTurn) await emitAck(host, "game:pass");
+    const state = await emitAck(host, "chat:send", { text: "hello" });
+    expect(state.room?.game?.currentPlayerId).toBe(room.players[1]!.id);
+    expect(state.room?.game?.turnEndsAt).toBeUndefined();
     const deadline = room.turnEndsAt!;
     expect(deadline).toBeGreaterThanOrEqual(1000);
     expect(deadline).toBeLessThanOrEqual(2000);

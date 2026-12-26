@@ -181,7 +181,7 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
       turnSeconds: room.settings.turnSeconds,
       lastWinner: room.lastWinner,
       game: room.game ? publicGameState(room.game, {
-        turnEndsAt: room.turnEndsAt,
+        turnEndsAt: roomPlayer(room, getCurrentPlayer(room.game).id)?.botLevel ? undefined : room.turnEndsAt,
         serverTime: clock.now(),
         unoMissed: room.unoMissed,
       }) : undefined,
