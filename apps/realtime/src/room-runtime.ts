@@ -1,9 +1,12 @@
+import { strategies } from "./bots.js";
 import {
   createGame,
   DEFAULT_GAME_SETTINGS,
   drawCards,
   drawOne,
   getCurrentPlayer,
+  isPlayable,
+  type CardColor,
   passTurn,
   playCard,
   publicGameState,
@@ -14,6 +17,8 @@ import {
   type GameState,
 } from "@uno/game-engine";
 import {
+  addBotSchema,
+  type BotLevel,
   characterSchema,
   type Character,
   callUnoSchema,
@@ -59,6 +64,7 @@ export type RealtimeServerOptions = {
 };
 
 type RoomPlayer = {
+  botLevel?: BotLevel;
   character?: Character;
   id: string;
   socketId: string;
@@ -157,6 +163,7 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
       id: player.id,
       displayName: player.displayName,
       character: player.character,
+      botLevel: player.botLevel,
       isHost: player.id === room.hostId,
       connected: player.connected,
       cardCount: room.game?.players.find((candidate) => candidate.id === player.id)?.hand.length ?? 0,
@@ -196,7 +203,10 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
   function startTurnTimer(room: Room, remainingMs = room.settings.turnSeconds * 1000): void {
     if (!room.game || room.game.status !== "playing") return clearTurnTimer(room);
     const current = roomPlayer(room, getCurrentPlayer(room.game).id);
-    if (!current?.connected) {
+    if (current?.botLevel) {
+      if (!room.players.some(p => p.connected)) return clearTurnTimer(room);
+      scheduleTurnDeadline(room, clock.now() + 1000 + Math.floor(random() * 1000));
+    } else if (!current?.connected) {
       scheduleTurnDeadline(room, clock.now() + OFFLINE_TURN_GRACE_MS, remainingMs);
     } else if (room.settings.turnSeconds) {
       scheduleTurnDeadline(room, clock.now() + remainingMs);
@@ -225,7 +235,7 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
       clearTurnTimer(room);
       return;
     }
-    if (getCurrentPlayer(room.game).id !== previousPlayerId) startTurnTimer(room);
+    if (getCurrentPlayer(room.game).id !== previousPlayerId || roomPlayer(room, previousPlayerId)?.botLevel) startTurnTimer(room);
   }
 
   function clearReactionTimers(room: Room, clearMessages: boolean): void {
@@ -254,8 +264,12 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
   }
 
   function emitRoom(room: Room): void {
+    if (room.game && !room.players.some(p => p.connected) && roomPlayer(room, getCurrentPlayer(room.game).id)?.botLevel) {
+      clearTurnTimer(room);
+    }
     transport.broadcast(room.code, "room:state", publicRoom(room));
     for (const player of room.players) {
+      if (player.botLevel) continue;
       const socket = transport.findSocket(player.socketId);
       if (!socket || !room.game) continue;
       socket.emit("player:hand", room.game.players.find((candidate) => candidate.id === player.id)?.hand ?? []);
@@ -280,7 +294,8 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
     const nextHost = candidates[Math.floor(random() * candidates.length)];
     if (!nextHost) {
       if (!room.players.some((player) => player.id === room.hostId)) room.hostId = undefined;
-      return scheduleCleanup(room);
+      if (!room.cleanupTimer) scheduleCleanup(room);
+      return;
     }
     room.hostId = nextHost.id;
     room.hostTransferTimer = undefined;
@@ -344,6 +359,7 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
     const current = getCurrentPlayer(room.game);
     const player = roomPlayer(room, current.id);
     if (!player) return;
+    if (player.botLevel) return runBot(room, player);
     try {
       if (room.game.pendingSwapPlayerId) {
         const targets = room.game.players.filter((candidate) => candidate.id !== room.game!.pendingSwapPlayerId);
@@ -384,6 +400,7 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
     }
     player.socketId = socket.id;
     player.connected = true;
+    if (room.game && !room.turnTimer && roomPlayer(room, getCurrentPlayer(room.game).id)?.botLevel) startTurnTimer(room);
     if (room.game && room.pausedTurnMs !== undefined && getCurrentPlayer(room.game).id === player.id) {
       startTurnTimer(room, room.pausedTurnMs);
     }
@@ -449,6 +466,11 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
     const parsed = callUnoSchema.safeParse(payload);
     if (!caller?.connected || caller.socketId !== socket.id || !parsed.success) return errorAck(ack, "INVALID_INPUT", "Choose a player in this room.");
     const { targetPlayerId } = parsed.data;
+    callUno(room, caller, targetPlayerId, ack);
+  }
+
+  function callUno(room: Room, caller: RoomPlayer, targetPlayerId: string, ack?: Ack) {
+    if (!room.game) return;
     if (targetPlayerId === caller.id) {
       const gamePlayer = room.game.players.find((candidate) => candidate.id === caller.id);
       const count = gamePlayer?.hand.length;
@@ -474,6 +496,83 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
     emitRoom(room);
   }
 
+  function playMove(room: Room, player: RoomPlayer, cardId: string, chosenColor?: Exclude<CardColor, "wild">) {
+    if (!room.game) return;
+    const previousPlayerId = getCurrentPlayer(room.game).id;
+    const before = handSizes(room.game);
+    const result = playCard(room.game, player.id, cardId, chosenColor);
+    room.unoMissed = undefined;
+    syncUnoAfterHandChanges(room, before);
+    if (result.penaltyPlayerId && result.penaltyAmount) {
+      const target = roomPlayer(room, result.penaltyPlayerId);
+      emitNotice(room, { type: "draw_penalty", playerId: result.penaltyPlayerId, amount: result.penaltyAmount, text: `${target?.displayName ?? "Player"} draws ${result.penaltyAmount}` });
+    }
+    if (result.skippedPlayerId && (result.playedCard.kind === "skip" || result.penaltyAmount || result.playedCard.kind === "reverse" && room.game.players.length === 2)) {
+      const target = roomPlayer(room, result.skippedPlayerId);
+      emitNotice(room, { type: "skip", playerId: result.skippedPlayerId, text: `${target?.displayName ?? "Player"} is skipped` });
+    }
+    if (result.playedCard.kind === "reverse") emitNotice(room, { type: "reverse", playerId: player.id, text: `${player.displayName} reversed direction` });
+    if (room.game.status === "playing" && room.game.players.find((candidate) => candidate.id === player.id)?.hand.length === 1 && !player.unoCalled) {
+      room.unoMissed = { playerId: player.id, openedAt: clock.now() };
+    }
+    finishIfNeeded(room);
+    if (room.status === "in_game" && (!result.awaitingSwap || player.botLevel)) syncTurnTimer(room, previousPlayerId);
+  }
+
+  function drawMove(room: Room, player: RoomPlayer) {
+    if (!room.game) return;
+    const previousPlayerId = getCurrentPlayer(room.game).id;
+    drawOne(room.game, player.id);
+    updateHandAfterDraw(room, player.id);
+    syncTurnTimer(room, previousPlayerId);
+  }
+
+  function passMove(room: Room, player: RoomPlayer) {
+    if (!room.game) return;
+    passTurn(room.game, player.id);
+    startTurnTimer(room);
+  }
+
+  function swapMove(room: Room, player: RoomPlayer, targetPlayerId: string) {
+    if (!room.game) return;
+    const before = handSizes(room.game);
+    swapHands(room.game, player.id, targetPlayerId);
+    syncUnoAfterHandChanges(room, before);
+    startTurnTimer(room);
+  }
+
+  function runBot(room: Room, player: RoomPlayer) {
+    const game = room.game;
+    if (!game || !player.botLevel || !room.players.some(p => p.connected)) return;
+    const strategy = strategies[player.botLevel];
+    const missed = room.unoMissed?.playerId;
+    if (missed && missed !== player.id && random() < strategy.catchChance) callUno(room, player, missed);
+
+    // Only pass the acting hand, legal choices and public counts in turn order.
+    const hand = getCurrentPlayer(game).hand;
+    const size = game.players.length;
+    const opponents = Array.from({ length: size - 1 }, (_, i) => {
+      const index = (game.currentPlayerIndex + game.direction * (i + 1) + size) % size;
+      const other = game.players[index]!;
+      return { id: other.id, cardCount: other.hand.length };
+    });
+    if (game.pendingSwapPlayerId) {
+      swapMove(room, player, strategy.swap(opponents, random).id);
+    } else {
+      const legal = hand.filter(card => isPlayable(card, game));
+      if (legal.length) {
+        const card = strategy.card({ hand, legal, opponents, sevenZero: game.settings.sevenZero }, random);
+        if (hand.length === 2 && !player.unoCalled && random() < strategy.callChance) callUno(room, player, player.id);
+        playMove(room, player, card.id, card.color === "wild" ? strategy.color(hand, random) : undefined);
+      } else if (game.drewThisTurn) {
+        passMove(room, player);
+      } else {
+        drawMove(room, player);
+      }
+    }
+    emitRoom(room);
+  }
+
   function attach(socket: RoomSocket): void {
     socket.on("room:create", (payload: unknown, ack: Ack) => {
       const parsed = createRoomSchema.safeParse(payload);
@@ -493,6 +592,7 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
       if (room.kickedGuestIds.has(id)) return errorAck(ack, "ROOM_NOT_READY", "You were kicked from this room and cannot rejoin it.");
       if (room.status !== "open" && room.status !== "in_game") return errorAck(ack, "ROOM_NOT_READY", "This room is no longer accepting players.");
       const existing = roomPlayer(room, id);
+      if (existing?.botLevel) return errorAck(ack, "INVALID_INPUT", "That seat belongs to a bot.");
       if (existing) {
         joinSocketToRoom(socket, room, existing);
         ack({ ok: true, room: publicRoom(room) });
@@ -534,18 +634,38 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
       emitRoom(room);
     });
 
+    socket.on("room:add-bot", (payload: unknown, ack: Ack) => {
+      const room = roomForSocket(socket);
+      if (!room) return errorAck(ack, "NOT_IN_ROOM", "Join a room first.");
+      const host = ensureRoomPlayer(socket, room);
+      if (!host || host.id !== room.hostId) return errorAck(ack, "NOT_HOST", "Only the host can add bots.");
+      if (room.status !== "open") return errorAck(ack, "ROOM_NOT_READY", "Add bots in the lobby.");
+      const parsed = addBotSchema.safeParse(payload);
+      if (!parsed.success) return errorAck(ack, "INVALID_INPUT", "Choose a bot level.");
+      if (room.players.length >= MAX_PLAYERS) return errorAck(ack, "ROOM_FULL", "This room is full.");
+
+      const names = ["Pip", "Nova", "Mochi", "Bolt", "Ziggy", "Pixel", "Luna", "Orbit"];
+      const displayName = names.find(name => !room.players.some(p => p.displayName.toLowerCase() === name.toLowerCase()))!;
+      room.players.push({
+        id: "bot:" + crypto.randomUUID(), displayName, botLevel: parsed.data.level,
+        connected: false, socketId: "", unoCalled: false,
+      });
+      ack({ ok: true, room: publicRoom(room) });
+      emitRoom(room);
+    });
+
     socket.on("room:start", (ack: Ack) => {
       const room = roomForSocket(socket);
       if (!room) return errorAck(ack, "NOT_IN_ROOM", "Join a room first.");
       const player = ensureRoomPlayer(socket, room);
       if (!player || player.id !== room.hostId) return errorAck(ack, "NOT_HOST", "Only the host can start the match.");
       if (room.status !== "open") return errorAck(ack, "ROOM_NOT_READY", "The match has already started.");
-      const connected = room.players.filter((candidate) => candidate.connected);
-      if (connected.length < 2) return errorAck(ack, "ROOM_NOT_READY", "At least two connected players are required.");
+      const seats = room.players.filter((candidate) => candidate.connected || candidate.botLevel);
+      if (seats.length < 2) return errorAck(ack, "ROOM_NOT_READY", "At least two players are required.");
       for (const candidate of room.players) {
         if (!candidate.connected && candidate.reactionTimer) clock.clearTimeout(candidate.reactionTimer);
       }
-      room.players = connected;
+      room.players = seats;
       room.status = "in_game";
       room.lastWinner = undefined;
       room.game = createGame(room.players.map(({ id, displayName }) => ({ id, displayName })), { random, settings: room.settings });
@@ -576,6 +696,11 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
       if (parsed.data.targetPlayerId === host.id) return errorAck(ack, "INVALID_MOVE", "You cannot kick yourself.");
       const target = roomPlayer(room, parsed.data.targetPlayerId);
       if (!target) return errorAck(ack, "INVALID_INPUT", "That player is not in this room.");
+      if (target.botLevel) {
+        if (room.status !== "open") return errorAck(ack, "ROOM_NOT_READY", "Remove bots in the lobby.");
+        removeRoomPlayer(room, target.id, false);
+        return ack({ ok: true, room: publicRoom(room) });
+      }
       transport.findSocket(target.socketId)?.emit("room:kicked", { roomCode: room.code, reason: "You were kicked by the host." });
       removeRoomPlayer(room, target.id, true);
       ack({ ok: true, room: publicRoom(room) });
@@ -598,25 +723,7 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
       if (!parsed.success) return errorAck(ack, "INVALID_INPUT", "Choose a valid card and color.");
       const { cardId, chosenColor } = parsed.data;
       try {
-        const previousPlayerId = getCurrentPlayer(room.game).id;
-        const before = handSizes(room.game);
-        const result = playCard(room.game, player.id, cardId, chosenColor);
-        room.unoMissed = undefined;
-        syncUnoAfterHandChanges(room, before);
-        if (result.penaltyPlayerId && result.penaltyAmount) {
-          const target = roomPlayer(room, result.penaltyPlayerId);
-          emitNotice(room, { type: "draw_penalty", playerId: result.penaltyPlayerId, amount: result.penaltyAmount, text: `${target?.displayName ?? "Player"} draws ${result.penaltyAmount}` });
-        }
-        if (result.skippedPlayerId && (result.playedCard.kind === "skip" || result.penaltyAmount || result.playedCard.kind === "reverse" && room.game.players.length === 2)) {
-          const target = roomPlayer(room, result.skippedPlayerId);
-          emitNotice(room, { type: "skip", playerId: result.skippedPlayerId, text: `${target?.displayName ?? "Player"} is skipped` });
-        }
-        if (result.playedCard.kind === "reverse") emitNotice(room, { type: "reverse", playerId: player.id, text: `${player.displayName} reversed direction` });
-        if (room.game.status === "playing" && room.game.players.find((candidate) => candidate.id === player.id)?.hand.length === 1 && !player.unoCalled) {
-          room.unoMissed = { playerId: player.id, openedAt: clock.now() };
-        }
-        finishIfNeeded(room);
-        if (room.status === "in_game" && !result.awaitingSwap) syncTurnTimer(room, previousPlayerId);
+        playMove(room, player, cardId, chosenColor);
         ack({ ok: true, room: publicRoom(room) });
         emitRoom(room);
       } catch (error) {
@@ -631,10 +738,7 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
       const parsed = targetPlayerSchema.safeParse(payload);
       if (!player || !parsed.success) return errorAck(ack, "INVALID_INPUT", "Choose a player to swap with.");
       try {
-        const before = handSizes(room.game);
-        swapHands(room.game, player.id, parsed.data.targetPlayerId);
-        syncUnoAfterHandChanges(room, before);
-        startTurnTimer(room);
+        swapMove(room, player, parsed.data.targetPlayerId);
         ack({ ok: true, room: publicRoom(room) });
         emitRoom(room);
       } catch (error) {
@@ -648,10 +752,7 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
       const player = ensureRoomPlayer(socket, room);
       if (!player) return errorAck(ack, "NOT_IN_ROOM", "Join a room first.");
       try {
-        const previousPlayerId = getCurrentPlayer(room.game).id;
-        drawOne(room.game, player.id);
-        updateHandAfterDraw(room, player.id);
-        syncTurnTimer(room, previousPlayerId);
+        drawMove(room, player);
         ack({ ok: true, room: publicRoom(room) });
         emitRoom(room);
       } catch (error) {
@@ -665,8 +766,7 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
       const player = ensureRoomPlayer(socket, room);
       if (!player) return errorAck(ack, "NOT_IN_ROOM", "Join a room first.");
       try {
-        passTurn(room.game, player.id);
-        startTurnTimer(room);
+        passMove(room, player);
         ack({ ok: true, room: publicRoom(room) });
         emitRoom(room);
       } catch (error) {
