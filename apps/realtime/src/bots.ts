@@ -126,4 +126,4 @@ const hard = {
   catchChance: 0.99,
 };
 
-export const strategies: Record<BotLevel, Strategy> = { Dumb: dumb, Moderate: moderate, Hard: hard };
+export const strategies: Record<Exclude<BotLevel, "Ultimate">, Strategy> = { Dumb: dumb, Moderate: moderate, Hard: hard };

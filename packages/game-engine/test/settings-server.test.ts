@@ -438,7 +438,7 @@ describe("bot seats", () => {
     const [host, guest] = match.sockets as [Socket, Socket];
     const add = (level: string) => emitAck(host, "room:add-bot", { level });
     expect((await emitAck(guest, "room:add-bot", { level: "Dumb" })).code).toBe("NOT_HOST");
-    expect((await add("Ultimate")).code).toBe("INVALID_INPUT");
+    expect((await add("Unknown")).code).toBe("INVALID_INPUT");
     for (let i = 0; i < 6; i++) expect((await add(i % 2 ? "Dumb" : "Moderate")).ok).toBe(true);
     const room = roomOf(match);
     const bot = room.players[2]!;
@@ -502,5 +502,56 @@ describe("bot seats", () => {
     await disconnectPlayer(match, 0);
     vi.advanceTimersByTime(300000);
     expect(match.runtime.rooms.has(room.code)).toBe(false);
+  });
+});
+
+describe("Ultimate rooms", () => {
+  it("restores the opening turn and sends each socket only its own hand", async () => {
+    vi.useFakeTimers({ now: 0 });
+    const match = await createMatch(2, { random: () => 0.32, settings: { sevenZero: true, drawUntilPlayable: true } });
+    const [host, guest] = match.sockets as [Socket, Socket];
+    const room = roomOf(match);
+    const privateHands = match.sockets.map(socket => new Promise<unknown>(resolve => socket.once("player:hand", resolve)));
+    await emitAck(host, "room:add-bot", { level: "Ultimate" });
+    const started = await emitAck(host, "room:start");
+    const game = room.game!;
+    const bot = game.players[2]!;
+    expect(started.room?.game?.currentPlayerId).toBe(bot.id);
+    expect(room.turnEndsAt).toBeGreaterThanOrEqual(1850);
+    expect(room.turnEndsAt).toBeLessThanOrEqual(2000);
+    expect(started.room?.game?.turnEndsAt).toBeUndefined();
+    expect(await Promise.all(privateHands)).toEqual(game.players.slice(0, 2).map(p => p.hand));
+    const json = JSON.stringify(started.room);
+    expect(json).not.toContain("ultimateIds");
+    for (const card of bot.hand) expect(json).not.toContain(JSON.stringify(card.id));
+
+    vi.advanceTimersByTime(500);
+    const saved: Room = {
+      ...JSON.parse(JSON.stringify(room, (key, value) => key.endsWith("Timer") ? undefined : value)),
+      kickedGuestIds: new Set(),
+    };
+    const runtime = createRoomRuntime({ findSocket: () => undefined, broadcast: () => {} }, { random: () => 0.32 });
+    runtime.restore(saved);
+    vi.advanceTimersByTime(saved.turnEndsAt! - 501);
+    expect(saved.game!.players[2]!.hand).toHaveLength(7);
+    vi.advanceTimersByTime(1);
+    expect(saved.game!.players[2]!.hand).toHaveLength(6);
+    expect(saved.game!.discardPile).toEqual(game.discardPile);
+    runtime.clearRoomTimers(saved);
+
+    // Force a missed call and put forbidden cards at the front of the draw order.
+    const offender = game.players[0]!;
+    game.drawPile.unshift(...offender.hand.splice(1));
+    game.drawPile.sort((a, b) => Number(a.kind === "number") - Number(b.kind === "number"));
+    room.unoMissed = { playerId: offender.id, openedAt: Date.now() };
+    expect((await emitAck(guest, "game:call-uno", { targetPlayerId: offender.id })).ok).toBe(true);
+    expect(offender.hand).toHaveLength(5);
+    await disconnectPlayer(match, 1);
+    vi.advanceTimersByTime(600000);
+    for (const seat of game.players.slice(0, 2)) {
+      expect(seat.hand.every(c => c.kind === "wild" ||
+        (c.kind === "number" && c.value !== 0 && c.value !== 7))).toBe(true);
+    }
+    expect(room.lastWinner?.id).toBe(bot.id);
   });
 });

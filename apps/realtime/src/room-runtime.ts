@@ -1,6 +1,7 @@
 import { strategies, type Plan } from "./bots.js";
 import {
   createGame,
+  prepareUltimatePlay,
   DEFAULT_GAME_SETTINGS,
   drawCards,
   drawOne,
@@ -205,7 +206,9 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
     const current = roomPlayer(room, getCurrentPlayer(room.game).id);
     if (current?.botLevel) {
       if (!room.players.some(p => p.connected)) return clearTurnTimer(room);
-      scheduleTurnDeadline(room, clock.now() + 1000 + Math.floor(random() * 1000));
+      // The opening deal and discard flip take about 1.7 seconds.
+      const minimum = current.botLevel === "Ultimate" && room.game.version === 1 ? 1850 : 1000;
+      scheduleTurnDeadline(room, clock.now() + minimum + Math.floor(random() * (2000 - minimum)));
     } else if (!current?.connected) {
       scheduleTurnDeadline(room, clock.now() + OFFLINE_TURN_GRACE_MS, remainingMs);
     } else if (room.settings.turnSeconds) {
@@ -544,9 +547,18 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
   function runBot(room: Room, player: RoomPlayer) {
     const game = room.game;
     if (!game || !player.botLevel || !room.players.some(p => p.connected)) return;
-    const strategy = strategies[player.botLevel];
     const missed = room.unoMissed?.playerId;
-    if (missed && missed !== player.id && random() < strategy.catchChance) callUno(room, player, missed);
+    if (missed && missed !== player.id &&
+        (player.botLevel === "Ultimate" || random() < strategies[player.botLevel].catchChance)) {
+      callUno(room, player, missed);
+    }
+    if (player.botLevel === "Ultimate") {
+      const { card, color } = prepareUltimatePlay(game, random);
+      if (getCurrentPlayer(game).hand.length === 2 && !player.unoCalled) callUno(room, player, player.id);
+      playMove(room, player, card.id, color);
+      return emitRoom(room);
+    }
+    const strategy = strategies[player.botLevel];
 
     // Only pass the acting hand, legal choices and public counts in turn order.
     const hand = getCurrentPlayer(game).hand;
@@ -678,7 +690,10 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
       room.players = seats;
       room.status = "in_game";
       room.lastWinner = undefined;
-      room.game = createGame(room.players.map(({ id, displayName }) => ({ id, displayName })), { random, settings: room.settings });
+      const ultimateIds = seats.filter(p => p.botLevel === "Ultimate").map(p => p.id);
+      room.game = createGame(seats.map(({ id, displayName }) => ({ id, displayName })), {
+        random, settings: room.settings, ultimateIds,
+      });
       startTurnTimer(room);
       ack({ ok: true, room: publicRoom(room) });
       emitRoom(room);
