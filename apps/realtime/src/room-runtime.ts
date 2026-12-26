@@ -1,4 +1,4 @@
-import { strategies } from "./bots.js";
+import { strategies, type Plan } from "./bots.js";
 import {
   createGame,
   DEFAULT_GAME_SETTINGS,
@@ -181,7 +181,7 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
       turnSeconds: room.settings.turnSeconds,
       lastWinner: room.lastWinner,
       game: room.game ? publicGameState(room.game, {
-        turnEndsAt: room.turnEndsAt,
+        turnEndsAt: roomPlayer(room, getCurrentPlayer(room.game).id)?.botLevel ? undefined : room.turnEndsAt,
         serverTime: clock.now(),
         unoMissed: room.unoMissed,
       }) : undefined,
@@ -561,9 +561,19 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
     } else {
       const legal = hand.filter(card => isPlayable(card, game));
       if (legal.length) {
-        const card = strategy.card({ hand, legal, opponents, sevenZero: game.settings.sevenZero }, random);
+        const choice = {
+          hand, legal, opponents,
+          sevenZero: game.settings.sevenZero, stacking: game.settings.stackDrawCards,
+        };
+        const plan: Plan = "plan" in strategy ? strategy.plan(choice, random) : { card: strategy.card(choice, random) };
+        if (plan.draw && !game.drewThisTurn && !game.pendingDraw) {
+          drawMove(room, player);
+          return emitRoom(room);
+        }
+        const card = plan.card;
         if (hand.length === 2 && !player.unoCalled && random() < strategy.callChance) callUno(room, player, player.id);
-        playMove(room, player, card.id, card.color === "wild" ? strategy.color(hand, random) : undefined);
+        const color = card.color !== "wild" ? undefined : "color" in strategy ? strategy.color(hand, random) : plan.color;
+        playMove(room, player, card.id, color);
       } else if (game.drewThisTurn) {
         passMove(room, player);
       } else {

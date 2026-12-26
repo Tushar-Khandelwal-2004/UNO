@@ -103,7 +103,7 @@ export interface GameNotice {
 
 export type RoomStatus = "open" | "locked" | "in_game" | "finished";
 
-export const botLevelSchema = z.enum(["Dumb", "Moderate"]);
+export const botLevelSchema = z.enum(["Dumb", "Moderate", "Hard"]);
 export type BotLevel = z.infer<typeof botLevelSchema>;
 export const addBotSchema = z.object({ level: botLevelSchema });
 

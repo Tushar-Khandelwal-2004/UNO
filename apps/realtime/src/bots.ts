@@ -9,14 +9,18 @@ type Choice = {
   legal: readonly Card[];
   opponents: Opponent[];
   sevenZero: boolean;
+  stacking: boolean;
 };
 type Strategy = {
-  card: (choice: Choice, random: Random) => Card;
-  color: (hand: readonly Card[], random: Random) => Color;
   swap: (others: Opponent[], random: Random) => Opponent;
   callChance: number;
   catchChance: number;
-};
+} & ({
+  plan: (choice: Choice, random: Random) => Plan;
+} | {
+  card: (choice: Choice, random: Random) => Card;
+  color: (hand: readonly Card[], random: Random) => Color;
+});
 
 const colors: Color[] = ["red", "green", "blue", "yellow"];
 
@@ -59,4 +63,67 @@ const moderate: Strategy = {
   catchChance: 0.65,
 };
 
-export const strategies: Record<BotLevel, Strategy> = { Dumb: dumb, Moderate: moderate };
+export type Plan = { card: Card; color?: Color; draw?: boolean };
+
+function planTurn(choice: Choice): Plan {
+  const { hand, legal, opponents, sevenZero, stacking } = choice;
+  const next = opponents[0]!;
+  const duel = opponents.length === 1;
+  const remaining = hand.length - 1;
+  const counts = new Map<CardColor, number>();
+  for (const card of hand) counts.set(card.color, (counts.get(card.color) ?? 0) + 1);
+  const threat = next.cardCount <= 1;
+  const bestSwap = smallest(opponents);
+  let best: Plan = { card: legal[0]! };
+  let high = -Infinity;
+  // Equivalent copies have identical outcomes. Evaluate each face once.
+  const faces = new Set<string>();
+  for (const card of legal) {
+    const face = card.color + card.kind + card.value;
+    if (faces.has(face)) continue;
+    faces.add(face);
+    const wild = card.color === "wild";
+    const draw = card.kind === "draw2" || card.kind === "wildDraw4";
+    const skip = card.kind === "skip" || (duel && card.kind === "reverse") || (draw && !stacking);
+    const swap = sevenZero && card.kind === "number" && (card.value === 7 || card.value === 0);
+    const gain = remaining - (card.value === 7 ? bestSwap : opponents.at(-1)!).cardCount;
+    for (const color of wild ? colors : [card.color]) {
+      if (color === "wild") continue;
+      const support = (counts.get(color) ?? 0) - Number(!wild);
+      let score = Math.min(support, 4) * 2;
+      if (wild) score -= 18;
+      // Leave a skip or draw for a two-card finish if a plain card can lead into it.
+      if (duel && remaining === 2 && card.kind === "number" &&
+          hand.some(c => c.color === color && (c.kind === "skip" || c.kind === "reverse"))) score += 10;
+      if (draw) score += threat ? 26 : wild ? -4 : 6;
+      // A successful stack leaves a matching last card ready to go out.
+      if (duel && remaining === 1 && draw && stacking && support) score += 70;
+      if (skip) score += threat ? 16 : 5;
+      const follow = support || (counts.get("wild") ?? 0) > Number(wild) ||
+        hand.some(c => c !== card && c.kind === card.kind && c.value === card.value);
+      if (duel && skip && follow && remaining <= 2) score += 22;
+      if (!follow) score -= 10;
+      if (remaining === 1 && wild && !skip) score -= 20;
+      if (duel && remaining === 1 && skip && follow) score = 120;
+      if (card.kind === "reverse" && !duel) {
+        score += (threat ? 9 : 0) - (opponents.at(-1)!.cardCount <= 2 ? 12 : 0);
+      }
+      if (swap) score = gain * 12 - (remaining === 1 ? 50 : 3) - 10 * (counts.get("wild") ?? 0);
+      if (wild && support && draw && duel && remaining <= 2 && !stacking) score += 40;
+      if (score > high) {
+        best = { card, color, draw: swap && remaining > 0 && (remaining === 1 || gain < -3) };
+        high = score;
+      }
+    }
+  }
+  return best;
+}
+
+const hard = {
+  swap: smallest,
+  plan: (choice: Choice) => planTurn(choice),
+  callChance: 0.995,
+  catchChance: 0.99,
+};
+
+export const strategies: Record<BotLevel, Strategy> = { Dumb: dumb, Moderate: moderate, Hard: hard };
