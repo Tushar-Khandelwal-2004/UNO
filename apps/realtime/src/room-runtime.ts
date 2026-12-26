@@ -1,6 +1,7 @@
 import { strategies, type Plan } from "./bots.js";
 import {
   createGame,
+  prepareUltimatePlay,
   DEFAULT_GAME_SETTINGS,
   drawCards,
   drawOne,
@@ -544,6 +545,12 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
   function runBot(room: Room, player: RoomPlayer) {
     const game = room.game;
     if (!game || !player.botLevel || !room.players.some(p => p.connected)) return;
+    if (player.botLevel === "Ultimate") {
+      const { card, color } = prepareUltimatePlay(game, random);
+      if (getCurrentPlayer(game).hand.length === 2 && !player.unoCalled) callUno(room, player, player.id);
+      playMove(room, player, card.id, color);
+      return emitRoom(room);
+    }
     const strategy = strategies[player.botLevel];
     const missed = room.unoMissed?.playerId;
     if (missed && missed !== player.id && random() < strategy.catchChance) callUno(room, player, missed);
@@ -678,7 +685,10 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
       room.players = seats;
       room.status = "in_game";
       room.lastWinner = undefined;
-      room.game = createGame(room.players.map(({ id, displayName }) => ({ id, displayName })), { random, settings: room.settings });
+      const ultimateIds = seats.filter(p => p.botLevel === "Ultimate").map(p => p.id);
+      room.game = createGame(seats.map(({ id, displayName }) => ({ id, displayName })), {
+        random, settings: room.settings, ultimateIds,
+      });
       startTurnTimer(room);
       ack({ ok: true, room: publicRoom(room) });
       emitRoom(room);

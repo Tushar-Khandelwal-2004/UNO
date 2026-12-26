@@ -46,6 +46,7 @@ export interface GameState {
   pendingDraw?: number;
   pendingSwapPlayerId?: string;
   nextCardId: number;
+  ultimateIds?: string[];
   random?: () => number;
   version: number;
   winnerId?: string;
@@ -99,13 +100,34 @@ export function createDeck(startingId = 0): Card[] {
 
 export function createGame(
   players: Array<Pick<GamePlayer, "id" | "displayName">>,
-  options: { random?: () => number; rulesetVersion?: string; settings?: Partial<GameSettings> } = {},
+  options: { random?: () => number; rulesetVersion?: string; settings?: Partial<GameSettings>; ultimateIds?: string[] } = {},
 ): GameState {
   if (players.length < 2 || players.length > 8) throw new Error("A game requires between 2 and 8 players");
   const random = options.random ?? Math.random;
   const settings = normalizeSettings(options.settings);
   let drawPile = shuffle(createDeck(), random);
   const gamePlayers: GamePlayer[] = players.map((player) => ({ ...player, hand: [] }));
+
+  const ultimateIds = options.ultimateIds ?? [];
+  const firstUltimate = gamePlayers.findIndex(p => ultimateIds.includes(p.id));
+  if (firstUltimate >= 0) {
+    const open = drawPile.findIndex(c => c.kind === "number");
+    const first = drawPile.splice(open, 1)[0]!;
+    const state: GameState = {
+      status: "playing", rulesetVersion: options.rulesetVersion ?? "standard-v1",
+      settings, players: gamePlayers, drawPile, discardPile: [first], currentColor: first.color,
+      currentPlayerIndex: firstUltimate, direction: 1, drewThisTurn: false,
+      nextCardId: 108, random, version: 1, ultimateIds,
+    };
+    // Deal restricted hands before using any of their eligible cards for bots.
+    for (const player of gamePlayers) {
+      if (!ultimateIds.includes(player.id)) takeCards(state, player, settings.startingHand);
+    }
+    for (const player of gamePlayers) {
+      if (ultimateIds.includes(player.id)) takeCards(state, player, settings.startingHand);
+    }
+    return state;
+  }
 
   for (let cardIndex = 0; cardIndex < settings.startingHand; cardIndex += 1) {
     for (const player of gamePlayers) {
@@ -185,11 +207,39 @@ function advanceTurn(state: GameState): void {
   state.drewThisTurn = false;
 }
 
+function eligibleNumber(card: Card, settings: GameSettings): boolean {
+  return card.kind === "number" && (!settings.sevenZero || (card.value !== 7 && card.value !== 0));
+}
+
+// Recycle buried discards before adding a deck. For a restricted draw, a pile
+// containing only action cards is just as exhausted as an empty one.
+function replenishEligible(state: GameState): void {
+  refillDrawPile(state, state.drawPile.length + 1);
+}
+
+function restrictedDraw(state: GameState): Card {
+  const eligible = (card: Card) => card.kind === "wild" || eligibleNumber(card, state.settings);
+  for (;;) {
+    const index = state.drawPile.findIndex(eligible);
+    if (index >= 0) return state.drawPile.splice(index, 1)[0]!;
+    // An eligible card in a private bot hand can be exchanged for an action.
+    if (state.drawPile.length) {
+      for (const bot of state.players) {
+        if (!state.ultimateIds!.includes(bot.id)) continue;
+        const held = bot.hand.findIndex(eligible);
+        if (held >= 0) return bot.hand.splice(held, 1, state.drawPile.pop()!)[0]!;
+      }
+    }
+    replenishEligible(state);
+  }
+}
+
 function takeCards(state: GameState, player: GamePlayer, count: number): Card[] {
-  refillDrawPile(state, count);
+  const restricted = state.ultimateIds && !state.ultimateIds.includes(player.id);
+  if (!restricted) refillDrawPile(state, count);
   const drawn: Card[] = [];
   for (let index = 0; index < count; index += 1) {
-    const card = state.drawPile.pop();
+    const card = restricted ? restrictedDraw(state) : state.drawPile.pop();
     if (!card) throw new Error("There are no cards left to draw");
     player.hand.push(card);
     drawn.push(card);
@@ -283,7 +333,8 @@ export function removePlayer(state: GameState, playerId: string): void {
   const nextPlayerBeforeRemoval = wasCurrent
     ? state.players[(removedIndex + state.direction + state.players.length) % state.players.length]
     : undefined;
-  state.discardPile.push(...removed.hand);
+  if (state.ultimateIds) state.drawPile.push(...removed.hand);
+  else state.discardPile.push(...removed.hand);
   state.players.splice(removedIndex, 1);
   if (state.players.length < 2) {
     state.status = "finished";
@@ -374,6 +425,58 @@ export function playCard(
     skippedPlayerId,
     awaitingSwap: Boolean(state.pendingSwapPlayerId),
   };
+}
+
+// Server only. Move a physical card into this seat, then let playCard apply
+// the normal rules, notices, turn progression and win check.
+export function prepareUltimatePlay(state: GameState, random = state.random ?? Math.random) {
+  const player = getCurrentPlayer(state);
+  const ids = state.ultimateIds;
+  if (!ids?.includes(player.id)) throw new Error("Expected an Ultimate turn");
+  const next = state.players[nextIndex(state)]!;
+  const canAttack = !ids.includes(next.id);
+  const options: { source: Card[]; card: Card; weight: number }[] = [];
+
+  function collect(source: Card[]) {
+    for (const card of source) {
+      if (!isPlayable(card, state)) continue;
+      let weight = 0;
+      if (eligibleNumber(card, state.settings)) weight = 8;
+      else if (card.kind === "wild") weight = 2;
+      else if (canAttack && card.kind === "skip") weight = 4;
+      else if (canAttack && !state.settings.stackDrawCards) {
+        if (card.kind === "draw2") weight = 2;
+        if (card.kind === "wildDraw4") weight = 0.15;
+      }
+      if (weight) options.push({ source, card, weight });
+    }
+  }
+
+  // No opponent can change direction or skip. Never skip or penalize another
+  // Ultimate either, so the first seat always finishes by its Nth play.
+  collect(player.hand);
+  collect(state.drawPile);
+  if (!options.length) {
+    for (const other of state.players) {
+      if (other !== player && ids.includes(other.id)) collect(other.hand);
+    }
+  }
+  while (!options.length) {
+    replenishEligible(state);
+    collect(state.drawPile);
+  }
+  let ticket = random() * options.reduce((sum, option) => sum + option.weight, 0);
+  const { source, card } = options.find(option => (ticket -= option.weight) < 0) ?? options[0]!;
+  if (source !== player.hand) {
+    const slot = Math.floor(random() * player.hand.length);
+    source[source.indexOf(card)] = player.hand[slot]!;
+    player.hand[slot] = card;
+  }
+
+  if (card.color !== "wild") return { card };
+  const missing = COLORS.filter(color => !next.hand.some(c => c.color === color));
+  const colors = missing.length ? missing : COLORS;
+  return { card, color: colors[Math.floor(random() * colors.length)]! };
 }
 
 export function publicGameState(

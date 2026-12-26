@@ -33,7 +33,9 @@ export function setup(seed: number, levels: BotLevel[], rules: number) {
   const room: Room = {
     code: "ABCDEF", status: "in_game", timerToken: 0, nextNoticeId: 1, settings, kickedGuestIds: new Set(),
     players: [...seats, { id: "observer", displayName: "Observer", connected: true, socketId: "observer", unoCalled: false }],
-    game: createGame(seats.map(({ id, displayName }) => ({ id, displayName })), { settings, random }),
+    game: createGame(seats.map(({ id, displayName }) => ({ id, displayName })), {
+      settings, random, ultimateIds: seats.filter(p => p.botLevel === "Ultimate").map(p => p.id),
+    }),
   };
   return {
     room,
