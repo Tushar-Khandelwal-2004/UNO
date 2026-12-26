@@ -547,6 +547,11 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
   function runBot(room: Room, player: RoomPlayer) {
     const game = room.game;
     if (!game || !player.botLevel || !room.players.some(p => p.connected)) return;
+    const missed = room.unoMissed?.playerId;
+    if (missed && missed !== player.id &&
+        (player.botLevel === "Ultimate" || random() < strategies[player.botLevel].catchChance)) {
+      callUno(room, player, missed);
+    }
     if (player.botLevel === "Ultimate") {
       const { card, color } = prepareUltimatePlay(game, random);
       if (getCurrentPlayer(game).hand.length === 2 && !player.unoCalled) callUno(room, player, player.id);
@@ -554,8 +559,6 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
       return emitRoom(room);
     }
     const strategy = strategies[player.botLevel];
-    const missed = room.unoMissed?.playerId;
-    if (missed && missed !== player.id && random() < strategy.catchChance) callUno(room, player, missed);
 
     // Only pass the acting hand, legal choices and public counts in turn order.
     const hand = getCurrentPlayer(game).hand;

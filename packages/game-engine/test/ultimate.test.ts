@@ -39,6 +39,35 @@ function verify(game: GameState) {
   if (game.pendingDraw || game.pendingSwapPlayerId || game.direction !== 1) throw Error("Unexpected action effect");
 }
 
+it("catches a missed UNO with a restricted penalty before choosing the Ultimate play", () => {
+  // Two-card UNO penalty, seven-zero and stacking (no immediate attack draws).
+  const { room, restore, step } = setup(42, ["Ultimate", "Hard"], 11);
+  const game = room.game!;
+  const bot = game.players[0]!;
+  const offender = game.players[1]!;
+  const top = deck.find(c => c.color === "red" && c.value === 5)!;
+  const red = deck.find(c => c.color === "red" && c.value === 2)!;
+  const blue = deck.find(c => c.color === "blue" && c.value === 3)!;
+  const seven = deck.find(c => c.color === "green" && c.value === 7)!;
+  const skip = deck.find(c => c.color === "blue" && c.kind === "skip")!;
+  bot.hand = deck.filter(c => c.color === "green" && c.kind === "reverse");
+  offender.hand = [deck.find(c => c.color === "yellow" && c.value === 1)!];
+  // Red 2 is the only playable card until the penalty takes it and forces recycling.
+  game.drawPile = [seven, red, blue, skip];
+  const used = new Set([top, ...game.drawPile, ...bot.hand, ...offender.hand]);
+  game.discardPile = [...deck.filter(c => !used.has(c)), top];
+  game.currentColor = "red";
+  room.unoMissed = { playerId: offender.id, openedAt: 0 };
+  restore();
+  step();
+
+  expect(offender.hand.slice(1)).toEqual([red, blue]);
+  expect(room.unoMissed).toBeUndefined();
+  expect(bot.hand).toHaveLength(1);
+  expect(room.players[0]!.unoCalled).toBe(true);
+  verify(game);
+});
+
 it("deals ten cards at eight seats with seven-zero and adds a deck only after exhausting eligible cards", () => {
   const game = createGame(players, {
     ultimateIds: ["7"], random: rng(77), settings: { startingHand: 10, sevenZero: true },
