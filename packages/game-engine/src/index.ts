@@ -38,6 +38,7 @@ export interface GameState {
   settings: GameSettings;
   players: GamePlayer[];
   drawPile: Card[];
+  recycleCount?: number;
   discardPile: Card[];
   currentColor: CardColor;
   currentPlayerIndex: number;
@@ -169,6 +170,7 @@ function refillDrawPile(state: GameState, requiredCount: number): void {
   if (state.drawPile.length >= requiredCount) return;
   const topCard = state.discardPile[state.discardPile.length - 1];
   if (state.discardPile.length > 1) {
+    state.recycleCount = (state.recycleCount ?? 0) + 1;
     const recycled = state.discardPile.slice(0, -1);
     state.discardPile = topCard ? [topCard] : [];
     state.drawPile.push(...shuffle(recycled, state.random ?? Math.random));
