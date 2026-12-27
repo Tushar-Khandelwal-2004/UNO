@@ -327,7 +327,46 @@ async function game(browser: Browser, playerCount: number) {
   }
 }
 
-async function catchProof(browser: Browser, viewport: Viewport) {
+async function wildCatchProof(host: Page, catcher: Page, directory: string) {
+  await catcher.emulateMedia({ reducedMotion: "no-preference" });
+  const captureOpponent = (stage: string) => catcher.screenshot({
+    path: path.join(directory, `wild-${stage}.png`),
+    style: '[data-layout-role="top-bar"] { visibility: hidden; }',
+  });
+  const card = host.locator('[data-layout-role="hand-zone"] [data-card-id="catch-proof-play"]');
+  const button = catcher.getByTestId("call-uno");
+  const picker = host.getByRole("dialog", { name: "What color is next?" });
+  await expect(card).toHaveAttribute("data-card-legal", "true");
+  await expect(catcher.getByRole("img", { name: "😄" })).toBeHidden();
+  const earlyCatch = catcher.evaluate(() => new Promise<boolean>(resolve => {
+    const observer = new MutationObserver(() => {
+      if (!document.querySelector('[data-testid="uno-offender-name"]')) return;
+      observer.disconnect();
+      resolve(!document.querySelector('[data-layout-role="discard-pile"] [data-card-id="catch-proof-play"]'));
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+  }));
+  for (const choice of ["Cancel", "Blue"]) {
+    await card.click();
+    await card.click();
+    await expect(picker).toBeVisible();
+    await expect(button).toHaveText("Call UNO");
+    await expect(button).toBeDisabled();
+    await expect(catcher.getByText("UNO missed")).toHaveCount(0);
+    if (choice === "Blue") await captureOpponent("choosing");
+    await picker.getByRole("button", { name: choice }).click();
+    await expect(picker).toBeHidden();
+  }
+  await expect(button).toBeEnabled();
+  await expect(button).toHaveAccessibleName(/did not call UNO/);
+  assert.equal(await earlyCatch, false, "Catch appeared before the Wild landed");
+  await expect(catcher.getByTitle("Current color: blue")).toBeVisible();
+  await captureOpponent("catch");
+  await button.click();
+  await expect(host.locator("main")).toHaveAttribute("data-hand-size", "5");
+}
+
+async function catchProof(browser: Browser, viewport: Viewport, wild = false) {
   const hostName = "Alexandria Longname";
   const { page: host, context, code } = await newRoom(browser, viewport, false, hostName);
   const contexts = [context];
@@ -336,7 +375,7 @@ async function catchProof(browser: Browser, viewport: Viewport) {
 
   try {
     const peers: Page[] = [];
-    for (const index of [1, 2]) {
+    for (const index of wild ? [1] : [1, 2]) {
       const peerContext = await browser.newContext({ viewport, reducedMotion: "reduce" });
       contexts.push(peerContext);
       await peerContext.addInitScript(({ id, roomCode, name }) => {
@@ -350,7 +389,7 @@ async function catchProof(browser: Browser, viewport: Viewport) {
     }
 
     await host.emulateMedia({ reducedMotion: "reduce" });
-    await expect(host.locator("main")).toHaveAttribute("data-players", "3");
+    await expect(host.locator("main")).toHaveAttribute("data-players", String(peers.length + 1));
     await host.getByRole("button", { name: "Rules", exact: true }).click();
     await host.getByLabel("Turn timer").selectOption("0");
     await expect.poll(() => runtime.rooms.get(code)?.settings.turnSeconds).toBe(0);
@@ -363,14 +402,18 @@ async function catchProof(browser: Browser, viewport: Viewport) {
 
     const game = runtime.rooms.get(code)!.game!;
     game.players[0]!.hand = [
-      { id: "catch-proof-play", color: "red", kind: "number", value: 7 },
+      wild ? { id: "catch-proof-play", color: "wild", kind: "wild" } : { id: "catch-proof-play", color: "red", kind: "number", value: 7 },
       { id: "catch-proof-keep", color: "blue", kind: "number", value: 2 },
     ];
     game.currentColor = "red";
     game.discardPile = [{ id: "catch-proof-top", color: "red", kind: "number", value: 5 }];
     await peers[0]!.getByTestId("chat-button").click();
-    await peers[1]!.emulateMedia({ reducedMotion: "no-preference" });
+    if (!wild) await peers[1]!.emulateMedia({ reducedMotion: "no-preference" });
     await peers[0]!.getByRole("button", { name: "😄", exact: true }).click();
+    if (wild) {
+      await wildCatchProof(host, peers[0]!, directory);
+      return;
+    }
     const burst = peers[1]!.getByRole("img", { name: "😄" });
     await expect(burst.locator("span")).toHaveCount(10);
     await expect.poll(() => burst.evaluate(node => node.getAnimations({ subtree: true }).length)).toBe(10);
@@ -580,7 +623,10 @@ async function run() {
   const browser = await chromium.launch({ headless: true, executablePath: process.env.UI_PROOF_CHROMIUM });
   try {
     if (unoOnly) {
-      for (const viewport of viewports.filter(({ width }) => width === 1280 || width === 360)) await catchProof(browser, viewport);
+      for (const viewport of viewports.filter(({ width }) => width === 1280 || width === 360)) {
+        await catchProof(browser, viewport, true);
+        await catchProof(browser, viewport);
+      }
       await writeFile(path.join(output, "measurements.json"), `${JSON.stringify(measurements, null, 2)}
 `);
       return;

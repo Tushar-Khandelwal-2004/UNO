@@ -60,6 +60,29 @@ afterEach(async () => {
 });
 
 describe("room settings, kick, swap, and authoritative timers", () => {
+  it.each(["wild", "wildDraw4"] as const)("only opens a missed UNO after a %s has a valid color", async (kind) => {
+    const match = await createMatch(2);
+    const [host, peer] = match.sockets as [Socket, Socket];
+    await emitAck(host, "room:start");
+    const room = roomOf(match);
+    const player = room.game!.players[0]!;
+    player.hand = [
+      { id: "wild-play", kind, color: "wild" },
+      { id: "keep", kind: "number", color: "blue", value: 3 },
+    ];
+    const catchUno = () => emitAck(peer, "game:call-uno", { targetPlayerId: player.id });
+    expect((await emitAck(host, "game:play", { cardId: "wild-play" })).code).toBe("INVALID_MOVE");
+    expect(room.unoMissed).toBeUndefined();
+    expect((await catchUno()).code).toBe("INVALID_MOVE");
+    expect(player.hand).toHaveLength(2);
+
+    const played = await emitAck(host, "game:play", { cardId: "wild-play", chosenColor: "green" });
+    expect(played.room?.game?.currentColor).toBe("green");
+    expect(played.room?.game?.unoMissed?.playerId).toBe(player.id);
+    expect((await catchUno()).ok).toBe(true);
+    expect(player.hand).toHaveLength(1 + room.settings.unoPenaltyCards);
+  });
+
   it("uses saved characters on creation and join while keeping existing seats on reconnect", async () => {
     const { sockets } = await createMatch(2);
     const host = { color: "Gold", eyes: "Happy", nose: "Tiny", mouth: "Grin" };
