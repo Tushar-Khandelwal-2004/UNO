@@ -39,6 +39,7 @@ import {
 } from "@uno/protocol";
 
 const MAX_PLAYERS = 8;
+const BOT_NAMES = ["Pip", "Nova", "Mochi", "Bolt", "Ziggy", "Pixel", "Luna", "Orbit"];
 const ROOM_RETENTION_MS = 5 * 60 * 1000;
 const OFFLINE_TURN_GRACE_MS = 10_000;
 const HOST_DISCONNECT_GRACE_MS = 5_000;
@@ -143,10 +144,17 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
   const rooms = new Map<string, Room>();
   const socketRooms = new Map<string, string>();
 
+  function nameTaken(room: Room, name: string): boolean {
+    return room.players.some(player => player.displayName.toLowerCase() === name.toLowerCase());
+  }
+
+  function pick<T>(values: readonly T[]): T {
+    return values[Math.floor(random() * values.length)]!;
+  }
+
   function randomBotCharacter(room: Room): Character {
     const { color, eyes, nose, mouth } = characterSchema.shape;
     const available = color.options.filter(value => !room.players.some(player => player.character?.color === value));
-    const pick = <T>(values: readonly T[]) => values[Math.floor(random() * values.length)]!;
     return {
       color: pick(available.length ? available : color.options),
       eyes: pick(eyes.options),
@@ -635,7 +643,7 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
       }
       if (room.players.length >= MAX_PLAYERS) return errorAck(ack, "ROOM_FULL", "This room is full.");
       if (room.status !== "open") return errorAck(ack, "ROOM_NOT_READY", "The match has already started.");
-      if (room.players.some((player) => player.displayName.toLowerCase() === parsed.data.displayName.toLowerCase())) return errorAck(ack, "NAME_TAKEN", "That display name is already being used in this room.");
+      if (nameTaken(room, parsed.data.displayName)) return errorAck(ack, "NAME_TAKEN", "That display name is already being used in this room.");
       const player: RoomPlayer = { id, socketId: socket.id, displayName: parsed.data.displayName, character: parsed.data.character, connected: true, unoCalled: false };
       room.players.push(player);
       joinSocketToRoom(socket, room, player);
@@ -678,8 +686,7 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
       if (!parsed.success) return errorAck(ack, "INVALID_INPUT", "Choose a bot level.");
       if (room.players.length >= MAX_PLAYERS) return errorAck(ack, "ROOM_FULL", "This room is full.");
 
-      const names = ["Pip", "Nova", "Mochi", "Bolt", "Ziggy", "Pixel", "Luna", "Orbit"];
-      const displayName = names.find(name => !room.players.some(p => p.displayName.toLowerCase() === name.toLowerCase()))!;
+      const displayName = pick(BOT_NAMES.filter(name => !nameTaken(room, name)));
       room.players.push({
         id: "bot:" + crypto.randomUUID(), displayName, botLevel: parsed.data.level,
         character: randomBotCharacter(room),
