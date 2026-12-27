@@ -143,6 +143,18 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
   const rooms = new Map<string, Room>();
   const socketRooms = new Map<string, string>();
 
+  function randomBotCharacter(room: Room): Character {
+    const { color, eyes, nose, mouth } = characterSchema.shape;
+    const available = color.options.filter(value => !room.players.some(player => player.character?.color === value));
+    const pick = <T>(values: readonly T[]) => values[Math.floor(random() * values.length)]!;
+    return {
+      color: pick(available.length ? available : color.options),
+      eyes: pick(eyes.options),
+      nose: pick(nose.options),
+      mouth: pick(mouth.options),
+    };
+  }
+
   function randomRoomCode(): string {
     const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     let code = "";
@@ -670,6 +682,7 @@ export function createRoomRuntime(transport: RoomTransport, options: RealtimeSer
       const displayName = names.find(name => !room.players.some(p => p.displayName.toLowerCase() === name.toLowerCase()))!;
       room.players.push({
         id: "bot:" + crypto.randomUUID(), displayName, botLevel: parsed.data.level,
+        character: randomBotCharacter(room),
         connected: false, socketId: "", unoCalled: false,
       });
       ack({ ok: true, room: publicRoom(room) });

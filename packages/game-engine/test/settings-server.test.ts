@@ -433,6 +433,26 @@ function getCurrentPlayerId(room: Room): string {
 }
 
 describe("bot seats", () => {
+  it("randomizes a character on each bot addition and keeps it through match start", async () => {
+    let roll = 0;
+    const { sockets } = await createMatch(1, { random: () => roll });
+    const host = sockets[0]!;
+    const add = async () => (await emitAck(host, "room:add-bot", { level: "Hard" })).room!.players;
+    const first = (await add())[1]!;
+    expect(first.character).toEqual({ color: "Gold", eyes: "Round", nose: "Button", mouth: "Smile" });
+    const second = (await add())[2]!;
+    expect(second.character?.color).toBe("Coral");
+
+    await emitAck(host, "room:kick", { targetPlayerId: first.id });
+    roll = 0.99;
+    const players = await add();
+    expect(players[2]?.displayName).toBe(first.displayName);
+    expect(players[2]?.character).toEqual({ color: "Lime", eyes: "Tears", nose: "None", mouth: "Drool" });
+    expect(players[1]?.character).toEqual(second.character);
+    const started = await emitAck(host, "room:start");
+    expect(started.room?.players.map(p => p.character)).toEqual(players.map(p => p.character));
+  });
+
   it("reserves seats, checks levels and limits changes to the lobby host", async () => {
     const match = await createMatch(2);
     const [host, guest] = match.sockets as [Socket, Socket];
