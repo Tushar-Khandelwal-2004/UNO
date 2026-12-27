@@ -433,9 +433,26 @@ function getCurrentPlayerId(room: Room): string {
 }
 
 describe("bot seats", () => {
+  it("randomly picks unused names and rejects duplicate human and bot names regardless of case", async () => {
+    const match = await createMatch(1, { random: () => 0.99 });
+    const host = match.sockets[0]!;
+    const join = (socket: Socket, displayName: string) =>
+      emitAck(socket, "room:join", { roomCode: match.roomCode, displayName });
+    const guest = await socketFor(match.url, "guest");
+    expect((await join(guest, " p1 ")).code).toBe("NAME_TAKEN");
+    expect((await join(guest, "oRbIt")).ok).toBe(true);
+    const add = () => emitAck(host, "room:add-bot", { level: "Dumb" });
+    expect((await add()).room?.players[2]?.displayName).toBe("Luna");
+    const late = await socketFor(match.url, "late");
+    expect((await join(late, "LUNA")).code).toBe("NAME_TAKEN");
+    expect((await join(guest, "oRbIt")).ok).toBe(true);
+    for (let i = 0; i < 5; i++) expect((await add()).ok).toBe(true);
+    expect(new Set(roomOf(match).players.map(p => p.displayName.toLowerCase())).size).toBe(8);
+  });
+
   it("randomizes a character on each bot addition and keeps it through match start", async () => {
-    let roll = 0;
-    const { sockets } = await createMatch(1, { random: () => roll });
+    const random = vi.fn(() => 0);
+    const { sockets } = await createMatch(1, { random });
     const host = sockets[0]!;
     const add = async () => (await emitAck(host, "room:add-bot", { level: "Hard" })).room!.players;
     const first = (await add())[1]!;
@@ -444,7 +461,7 @@ describe("bot seats", () => {
     expect(second.character?.color).toBe("Coral");
 
     await emitAck(host, "room:kick", { targetPlayerId: first.id });
-    roll = 0.99;
+    random.mockReturnValueOnce(0).mockReturnValue(0.99);
     const players = await add();
     expect(players[2]?.displayName).toBe(first.displayName);
     expect(players[2]?.character).toEqual({ color: "Lime", eyes: "Tears", nose: "None", mouth: "Drool" });
