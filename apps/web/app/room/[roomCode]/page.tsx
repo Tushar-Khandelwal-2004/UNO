@@ -123,7 +123,12 @@ export default function RoomPage() {
   const legalCardIds = useLegalCards(playableHand, topCard, room?.game?.currentColor, canDraw, settings, room?.game?.pendingDraw);
   const turnSeconds = getTurnSeconds(room?.game?.turnEndsAt, room?.game?.serverTime, now, currentPlayer?.connected === false && !currentPlayer.botLevel ? 10 : settings.turnSeconds, clockOffset);
   const [unoPending, setUnoPending] = useState(false);
-  const missedPlayer = room?.players.find((candidate) => candidate.id === room.game?.unoMissed?.playerId);
+  const missedId = room?.game?.unoMissed?.playerId;
+  // Keep the player's own UNO call available while opponents wait for the Wild to land.
+  const revealingWild = topCard?.color === "wild" && flyingDiscardId === topCard.id;
+  const missedPlayer = revealingWild && missedId !== guest
+    ? undefined
+    : room?.players.find(candidate => candidate.id === missedId);
   const unoTarget = missedPlayer?.id ?? guest;
   const unoMode = missedPlayer ? missedPlayer.id === guest ? "urgent" : "catch" : "normal";
   const canCallUno = room?.status === "in_game" && !disconnected && !inputLocked && !unoPending && (
