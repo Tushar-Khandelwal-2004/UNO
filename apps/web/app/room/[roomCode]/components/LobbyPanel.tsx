@@ -4,6 +4,7 @@ import { CharacterFace, characterFor } from "./CharacterFace";
 
 import { useState } from "react";
 import { CharacterEditor } from "./CharacterEditor";
+import styles from "./LobbyPanel.module.css";
 import { botLevelSchema, type BotLevel } from "@uno/protocol";
 import type { Character, PublicPlayer, PublicRoom, RoomSettings, RoomSettingsPatch } from "@uno/protocol";
 
@@ -37,8 +38,8 @@ export function LobbyPanel({ player, onCharacter, room, isHost, onAddBot, onStar
         <section hidden={rulesOpen} className="min-h-0 overflow-y-auto space-y-2 rounded-panel border border-white/10 bg-black/10 p-2" aria-label="Players in the room">
           <div className="flex items-center justify-between"><h2 className="m-0 text-xs font-extrabold uppercase tracking-[.12em] text-uno-muted">Players · {room.players.length}/{room.maxPlayers}</h2>
             {isHost && room.players.length < room.maxPlayers ? (
-              <div className="flex items-center gap-1 text-xs font-bold">
-                <select aria-label="Bot level" value={level} onChange={event => setLevel(botLevelSchema.parse(event.target.value))} className="rounded-lg bg-uno-panel px-1 py-2 text-white">
+              <div className="flex shrink-0 items-center gap-1.5 text-xs font-bold">
+                <select aria-label="Bot level" value={level} onChange={event => setLevel(botLevelSchema.parse(event.target.value))} className={styles.level}>
                   {botLevelSchema.options.map(option => <option key={option}>{option}</option>)}
                 </select>
                 <button type="button" onClick={() => onAddBot(level)} className="rounded-button bg-uno-blue px-2 py-2 text-white hover:brightness-110">Add bot</button>
