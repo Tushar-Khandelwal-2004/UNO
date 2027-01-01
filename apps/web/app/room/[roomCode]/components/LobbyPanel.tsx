@@ -46,7 +46,7 @@ export function LobbyPanel({ player, onCharacter, room, isHost, onAddBot, onStar
               </div>
             ) : <span className="text-xs text-uno-muted">{room.players.length === room.maxPlayers ? "Full" : canStart ? "Ready" : "Need one more"}</span>}
           </div>
-          <div className={`grid gap-2 ${room.players.length > 4 ? "sm:grid-cols-2 [@media(max-height:479px)_and_(orientation:landscape)]:grid-cols-4" : "grid-cols-1"}`}>
+          <div className={`grid gap-1 sm:gap-2 ${room.players.length > 4 ? "sm:grid-cols-2 [@media(max-height:479px)_and_(orientation:landscape)]:grid-cols-4" : "grid-cols-1"}`}>
             {room.players.map((player) => {
               if (player.botLevel) return (
                 <div key={player.id} data-player-row={player.id} className="flex min-h-9 items-center gap-2 rounded-button border border-white/10 bg-black/15 px-2 text-xs font-extrabold">
