@@ -17,7 +17,7 @@ const nextConfig: NextConfig = {
     return [
       {
         source: "/how-to-play",
-        destination: "https://playuno.xyz/play-uno-online-with-friends",
+        destination: "https://playuno.xyz/how-to-play-uno",
         permanent: true,
       },
       {
