@@ -28,11 +28,17 @@ export const pages = {
     description: "Create a private Uno room, invite friends by link or code and reconnect if you drop out. Play alongside Google Meet without showing your hand to the group.",
     updated: "2026-12-15",
   },
+  "/play-uno-against-computer": {
+    name: "Play against the computer",
+    title: "Play Uno Against the Computer Online Free | PlayUNO",
+    description: "Start a private Uno game with bots in your browser. Choose from four levels, practice two-player turns or mix friends and bots at a table for up to eight.",
+    updated: "2027-01-01",
+  },
   "/guides": {
     name: "Uno guides",
     title: "Uno Guides for Players and Room Hosts | PlayUNO",
     description: "Choose a guide to learn your first turn, settle a draw card dispute or invite friends to a private room. See the rules that apply when you play on PlayUNO.",
-    updated: "2026-12-15",
+    updated: "2027-01-01",
   },
   "/about": {
     name: "About PlayUNO",
@@ -55,7 +61,7 @@ export const pages = {
 };
 
 export type Path = keyof typeof pages;
-export const guides = ["/how-to-play-uno", "/uno-house-rules", "/play-uno-online-with-friends"] as const;
+export const guides = ["/how-to-play-uno", "/uno-house-rules", "/play-uno-online-with-friends", "/play-uno-against-computer"] as const;
 
 export function pageMetadata(path: Path): Metadata {
   const { title, description } = pages[path];

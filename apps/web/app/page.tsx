@@ -47,7 +47,7 @@ export default function HomePage() {
         <section className="arcade-wrap arcade-hero" aria-labelledby="hero-title">
           <div className="arcade-hero-copy">
             <h1 id="hero-title" className="arcade-enter">Play UNO online <span>with friends<i aria-hidden="true" className="arcade-cursor" /></span></h1>
-            <p className="arcade-body arcade-enter [--enter-delay:100ms]">Play free with 2 to 8 players in a private room. Share a link with friends or add bots. No login or download required.</p>
+            <p className="arcade-body arcade-enter [--enter-delay:100ms]">Play free with 2 to 8 players in a private room. Share a link with friends or <a className="underline" href="/play-uno-against-computer">play against bots</a>. No login or download required.</p>
             <div className="arcade-actions arcade-enter [--enter-delay:200ms]">
               <a href="#quick-start" data-entry-focus="create" className={primary}>Play now <span aria-hidden="true">↗</span></a>
               <a href="#join" className={ghost}>Join with a code</a>
