@@ -1,14 +1,14 @@
 import { guides, pages } from "./seo";
 import type { ReactNode } from "react";
 import Image from "next/image";
-import { Source_Code_Pro } from "next/font/google";
+import localFont from "next/font/local";
 import LandingMotion from "./landing-motion";
 import { ghost } from "./landing-styles";
 import "./landing-design.css";
 
-const sourceCode = Source_Code_Pro({
-  subsets: ["latin"],
-  weight: ["400", "600", "700"],
+const sourceCode = localFont({
+  src: "../../../node_modules/@fontsource-variable/source-code-pro/files/source-code-pro-latin-wght-normal.woff2",
+  weight: "200 900",
   display: "swap",
   fallback: ["JetBrains Mono", "Fira Code", "IBM Plex Mono", "monospace"],
 });
