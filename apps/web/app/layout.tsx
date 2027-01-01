@@ -1,14 +1,7 @@
 import type { Metadata } from "next";
-import { Nunito } from "next/font/google";
 import { origin } from "./seo";
 import "./globals.css";
 
-const nunito = Nunito({
-  subsets: ["latin"],
-  weight: ["400", "600", "700", "800", "900"],
-  display: "swap",
-  variable: "--font-nunito",
-});
 
 export const metadata: Metadata = {
   metadataBase: new URL(origin),
@@ -25,7 +18,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <body className={`${nunito.variable} min-h-screen overflow-hidden bg-uno-background font-sans text-uno-text`}>{children}</body>
+      <body className="min-h-screen overflow-hidden bg-uno-background font-sans text-uno-text">{children}</body>
     </html>
   );
 }

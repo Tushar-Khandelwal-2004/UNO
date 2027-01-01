@@ -3,7 +3,8 @@
   pointer-events: none;
   z-index: 35;
   bottom: 0;
-  left: 50%;
+  width: 2rem;
+  left: calc(50% - 1rem);
   height: clamp(84px, 23dvh, 175px);
 }
 .burst[data-near-top="true"] {
@@ -11,6 +12,7 @@
   bottom: -40px;
 }
 .burst > span {
+  left: 50%;
   position: absolute;
   bottom: 0;
   height: 100%;

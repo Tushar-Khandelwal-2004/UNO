@@ -28,6 +28,7 @@ const rules = [
 const faq = [
   ["Can I play Uno online for free without signing in?", "Yes. Enter a display name to create or join a free PlayUNO room. You don’t need an account or a download."],
   ["How many people can play?", "Each room supports 2 to 8 players."],
+  ["Can I play against the computer?", "Yes. Create a room, choose Dumb, Moderate, Hard or Ultimate under Players, then select Add bot and Start game."],
   ["Can two friends play Uno together?", <>Yes. Create a room, invite one friend and start when both names appear. With two players, Reverse works like Skip. See <a className="underline" href="/how-to-play-uno#two-players">who plays next with two players</a>.</>],
   ["Does it work on phones?", "Yes. Open PlayUNO in a browser on your phone, tablet, or computer."],
   ["How do I invite friends?", <>Copy the invite link from your lobby or share the six character code. If a friend gets stuck, see <a className="underline" href="/play-uno-online-with-friends#join-help">how to fix room join problems</a>.</>],
@@ -46,7 +47,7 @@ export default function HomePage() {
         <section className="arcade-wrap arcade-hero" aria-labelledby="hero-title">
           <div className="arcade-hero-copy">
             <h1 id="hero-title" className="arcade-enter">Play UNO online <span>with friends<i aria-hidden="true" className="arcade-cursor" /></span></h1>
-            <p className="arcade-body arcade-enter [--enter-delay:100ms]">PlayUNO is a free multiplayer Uno game for 2 to 8 friends. Share a private room link and play in your browser with no login.</p>
+            <p className="arcade-body arcade-enter [--enter-delay:100ms]">Play free with 2 to 8 players in a private room. Share a link with friends or <a className="underline" href="/play-uno-against-computer">play against bots</a>. No login or download required.</p>
             <div className="arcade-actions arcade-enter [--enter-delay:200ms]">
               <a href="#quick-start" data-entry-focus="create" className={primary}>Play now <span aria-hidden="true">↗</span></a>
               <a href="#join" className={ghost}>Join with a code</a>
@@ -59,7 +60,7 @@ export default function HomePage() {
               <Image src="/brand/game-desktop.webp" width={2880} height={1800} sizes="(max-width: 767px) 1px, (max-width: 1200px) 50vw, 620px" alt="Three-player desktop match with highlighted playable cards" />
             </div>
             <div className="arcade-phone">
-              <Image src="/brand/game-phone.webp" width={780} height={1688} sizes="(max-width: 767px) 144px, 150px" alt="PlayUNO on a phone with an opponent’s message and the discard pile visible" priority />
+              <Image src="/brand/game-phone.webp" width={780} height={1688} sizes="(max-width: 767px) 144px, 150px" alt="PlayUNO on a phone with an opponent’s message and the discard pile visible" preload />
             </div>
             <div className="arcade-float arcade-float-time arcade-label" aria-hidden="true">◷ 24s</div>
             <div className="arcade-float arcade-float-message arcade-label" aria-hidden="true">Hurry up</div>

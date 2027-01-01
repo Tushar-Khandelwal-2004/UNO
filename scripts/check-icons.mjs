@@ -24,7 +24,7 @@ assert(blocked.includes("/room/") && blocked.includes("/api/"));
 const icons = ["/icon-48.png", "/brand/favicon.svg", "/favicon.ico", "/apple-touch-icon.png"];
 
 const pages = [
-  "/", "/privacy", "/terms", "/guides", "/about", "/how-to-play-uno", "/uno-house-rules", "/play-uno-online-with-friends", "/missing-favicon-test",
+  "/", "/privacy", "/terms", "/guides", "/about", "/how-to-play-uno", "/uno-house-rules", "/play-uno-online-with-friends", "/play-uno-against-computer", "/missing-favicon-test",
 ];
 for (const path of pages) {
   const html = String(await get(path, /^text\/html/, path.startsWith("/missing") ? 404 : 200));

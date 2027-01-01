@@ -12,6 +12,7 @@
     "upload:cloudflare": "opennextjs-cloudflare upload"
   },
   "dependencies": {
+    "@fontsource-variable/source-code-pro": "^6.0.3",
     "@uno/game-engine": "0.1.0",
     "@uno/protocol": "0.1.0",
     "locomotive-scroll": "^5.1.2",
