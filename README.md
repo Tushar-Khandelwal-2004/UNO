@@ -1,14 +1,14 @@
 # PlayUNO
 
-A free multiplayer Uno game for 2 to 8 friends in a desktop or mobile browser. Join as a guest, share a private room and pick your house rules before the first deal.
+Play Uno online for free in a desktop or mobile browser. Each private room seats 2 to 8 players. Invite friends, add bots or mix both. No login or download required.
 
 **[PlayUNO at playuno.xyz](https://playuno.xyz/)** Â· [Join with a room code](https://playuno.xyz/#join)
 
 ## How to play
 
 1. Enter a display name in **Quick start** and choose **Create room**.
-2. Select **Copy invite** and send the link to your friends. They can also choose **Join room** and enter the room code.
-3. Set the house rules in the lobby and select **Start game** when at least two players have joined.
+2. Select **Copy invite** and send the link to your friends. They can also choose **Join by code**. To [play against the computer](https://playuno.xyz/play-uno-against-computer), choose a level under **Players** and select **Add bot**.
+3. Set the house rules in the lobby and select **Start game** when everyone is ready. You can start with just one opponent, including a bot.
 4. Match the top card by color, number, or symbol, or play a Wild. Tap **UNO** before playing down to one card. The first player to empty their hand wins.
 
 The table supports drag-and-drop card play, emoji reactions, live chat, and automatic reconnection after a temporary disconnect.
@@ -68,7 +68,7 @@ npm run typecheck
 npm run build
 ```
 
-Tests cover game rules, room settings, real-time behavior, and table layout. The [scripts](scripts) directory also contains real-time and settings smoke checks and a Playwright script for verifying the game table at different viewport sizes.
+Tests cover game rules, room settings, real-time behavior, and table layout. The [scripts](scripts) directory also contains real-time and settings smoke checks and a Playwright script for verifying the game table at different viewport sizes. Run `node scripts/seo_check.mjs` to build and check the public pages, sitemap, robots rules, structured data and start links locally.
 
 ## Pull request previews
 
@@ -83,6 +83,8 @@ The preview job uses the repository’s `CLOUDFLARE_ACCOUNT_ID` and a separate `CL
 [playuno.xyz](https://playuno.xyz) runs on Cloudflare Workers. OpenNext packages the Next.js frontend, while a separate Worker handles WebSocket connections and uses Durable Objects to store room state and track online presence.
 
 The [GitHub Actions workflow](.github/workflows/cloudflare.yml) runs tests, type checks, and a Cloudflare build on pull requests to `main`. On pushes to `main`, it deploys the realtime Worker first, checks its health and presence endpoints, then deploys and verifies the frontend.
+
+The [sitemap check](scripts/verify_sitemap.py) compares the deployed URLs and dates with the release, reads robots.txt and checks each public page for HTTP 200, a self canonical and indexing restrictions. A Cloudflare challenge makes the probe inconclusive. Run its offline tests with `python3 -B -m unittest discover -s scripts -p 'test_*.py'`.
 
 ## Contributing
 

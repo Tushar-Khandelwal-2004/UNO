@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { flushSync } from "react-dom";
-import LocomotiveScroll from "locomotive-scroll";
+import type LocomotiveScroll from "locomotive-scroll";
 
 function sectionFor(hash: string) {
   return hash ? document.getElementById(hash === "#join" || hash === "#play-now" ? "quick-start" : hash.slice(1)) : null;
@@ -16,15 +16,23 @@ export default function LandingMotion() {
     const links = Array.from(shell.querySelectorAll<HTMLAnchorElement>("header nav .arcade-nav"));
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
     const sections = [...new Set(links.filter((link) => link.pathname === location.pathname).map((link) => sectionFor(link.hash)))].filter((section) => section !== null);
+    // Touch scrolling is native. Only load the wheel animation on devices that use it.
+    const smoothWheel = window.matchMedia("(pointer: fine) and (prefers-reduced-motion: no-preference)");
+    let disposed = false;
     let scroller: LocomotiveScroll | undefined;
-    function syncMotionPreference() {
-      scroller?.destroy();
-      scroller = reduced.matches ? undefined : new LocomotiveScroll({
-        lenisOptions: { lerp: 0.12, syncTouch: false },
-      });
+    async function syncMotionPreference() {
+      if (!smoothWheel.matches) {
+        scroller?.destroy();
+        scroller = undefined;
+        return;
+      }
+      const module = await import("locomotive-scroll").catch(() => null);
+      if (module && !disposed && smoothWheel.matches && !scroller) {
+        scroller = new module.default({ lenisOptions: { lerp: 0.12, syncTouch: false } });
+      }
     }
-    syncMotionPreference();
-    reduced.addEventListener("change", syncMotionPreference);
+    void syncMotionPreference();
+    smoothWheel.addEventListener("change", syncMotionPreference);
     let scrollRequest = 0;
 
     const activationEdge = () => Math.min(180, window.innerHeight - 1);
@@ -120,7 +128,8 @@ export default function LandingMotion() {
     return () => {
       cancelAnimationFrame(initialFrame);
       scrollRequest += 1;
-      reduced.removeEventListener("change", syncMotionPreference);
+      disposed = true;
+      smoothWheel.removeEventListener("change", syncMotionPreference);
       scroller?.destroy();
       active?.disconnect();
       window.removeEventListener("resize", observeSections);

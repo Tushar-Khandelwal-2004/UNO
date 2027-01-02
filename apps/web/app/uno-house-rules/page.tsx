@@ -1,4 +1,5 @@
 import { Article } from "../article";
+import { primary } from "../landing-styles";
 import { pageMetadata } from "../seo";
 
 const path = "/uno-house-rules";
@@ -7,7 +8,10 @@ export const metadata = pageMetadata(path);
 export default function Page() {
   return (
     <Article path={path} title="Uno" accent="house rules"
-      intro="PlayUNO lets the host change six rules in the lobby before a round. Stacking only accepts the same kind of draw card, a seven lets you choose whose hand to take and a zero moves every hand in the current direction.">
+      intro="To play Uno online with stacking or the 7-0 rule, create a room and open Rules before the deal. Switch on Stack draw cards, Seven and zero or both. Both are off by default.">
+      <div className="arcade-actions mt-5">
+        <a className={primary} href="/#play-now">Create a room</a>
+      </div>
       <nav aria-label="House rules by topic" className="arcade-body">
         <a href="#stacking">Stacking</a> · <a href="#draw-until-playable">Draw until playable</a> · <a href="#seven-zero">Seven and zero</a>
       </nav>
@@ -27,8 +31,8 @@ export default function Page() {
         <p className="arcade-body">Allow time for decisions after you pick a card. For example, with seven and zero enabled, playing a seven opens a choice of players. If time runs out while you are deciding, the game picks a random swap for you. A short timer can turn a carefully saved seven into a very different trade.</p>
       </section>
       <section id="stacking" tabIndex={-1}>
-        <h2 className="arcade-heading">Can you stack a Draw Two and a Wild Draw Four?</h2>
-        <p className="arcade-body">No. In PlayUNO a +2 can only go on a pending +2, and a +4 can only go on a pending +4. The color cannot override a pending penalty. Once someone takes the cards, normal matching resumes.</p>
+        <h2 className="arcade-heading">Can you stack a +4 on a +2?</h2>
+        <p className="arcade-body">No. While a penalty is pending, a Draw Two (+2) can only be answered with another +2. A Wild Draw Four (+4) can only be answered with another +4. Matching the color won’t work. Once someone draws the penalty, normal matching resumes.</p>
         <p className="arcade-body">With stacking off, a Draw Two costs the next player two cards and a turn. Turn stacking on and that player can answer with another Draw Two instead. Each reply adds its full value to the total. The first player who takes the pile pays the whole amount and the turn moves on.</p>
         <p className="arcade-body">For example, Ali plays a red Draw Two. Bea replies with a blue Draw Two. Chen now faces four cards. A Wild Draw Four would normally work on blue, but it cannot answer this stack. Chen can play another Draw Two to send six along or draw four. If Chen pays, the active color is still blue.</p>
         <p className="arcade-body">Wild Draw Fours form their own stack. If Ali chooses green and Bea answers with another Wild Draw Four and chooses yellow, Chen faces eight cards. A yellow Draw Two cannot help. After Chen draws, yellow is the color to match. Use stacking when your group likes saving a card for defense.</p>
@@ -45,9 +49,28 @@ export default function Page() {
         <p className="arcade-body">This option can make a single unlucky turn expensive. A stack is a separate debt. If you owe four cards, drawing a playable card halfway through that penalty does not cancel the rest.</p>
       </section>
       <section id="seven-zero" tabIndex={-1}>
-        <h2 className="arcade-heading">How the seven and zero rule works</h2>
+        <h2 className="arcade-heading">How the 7-0 rule works</h2>
         <p className="arcade-body">One switch enables both moves. Play a seven and choose someone to exchange hands with. Say you have six cards including a playable seven and Chen has two. After you play the seven, Chen receives your five remaining cards and you get Chen’s two. You know the size of the hand you will get, but you cannot inspect it first.</p>
-        <p className="arcade-body">A zero moves every remaining hand one seat along the direction of play. In the order Ali, Bea, Chen, Ali plays a zero. Bea gets Ali’s remaining cards, Chen gets Bea’s and Ali gets Chen’s. If a Reverse changed the order beforehand, Ali would receive Bea’s hand instead.</p>
+        <p className="arcade-body">A zero moves every hand one seat in the direction of play. Say Ali plays a zero and has five cards left. Bea has four cards and Chen has two. If Bea goes next, she gets Ali’s five cards. If a Reverse changed the direction, Chen gets them instead.</p>
+        <table className="arcade-body w-full text-left">
+          <caption className="pb-3 text-left font-bold">Cards each player holds after Ali plays a zero</caption>
+          <thead>
+            <tr className="border-b border-white/40">
+              <th scope="col">Player</th>
+              <th scope="col" className="px-3">Bea next</th>
+              <th scope="col">Chen next</th>
+            </tr>
+          </thead>
+          <tbody>
+            {[["Ali", 2, 4], ["Bea", 5, 2], ["Chen", 4, 5]].map(([name, forward, reverse]) => (
+              <tr key={name} className="border-b border-white/20">
+                <th scope="row" className="py-2">{name}</th>
+                <td className="px-3">{forward}</td>
+                <td>{reverse}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
         <p className="arcade-body">With two players both moves exchange hands. With more players a zero can give a small hand to the person you least want to help. Check the direction before you play. If the seven or zero is your final card, you win immediately.</p>
       </section>
       <section>

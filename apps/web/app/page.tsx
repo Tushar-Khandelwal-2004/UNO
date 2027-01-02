@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import QuickStart from "./landing";
 import { LandingChrome, profile } from "./landing-chrome";
-import { ghost, primary } from "./landing-styles";
+import { primary } from "./landing-styles";
 import { CardFan, CatchScene, TableScene } from "./landing-scenes";
 import RulesDemo from "./landing-rules";
 
@@ -12,8 +12,8 @@ export const metadata = pageMetadata("/");
 
 const steps = [
   { title: "Make a room", description: "Enter a display name and create a private lobby." },
-  { title: "Share the code", description: "Send the invite link or the room’s six character code to your friends." },
-  { title: "Play", description: "Pick your house rules and start once at least two players have joined." },
+  { title: "Fill the seats", description: "Share the invite link or six-character code with friends. To play solo, choose Add bot in the lobby." },
+  { title: "Play", description: "Choose house rules and select Start game with 2 to 8 players, including bots." },
 ];
 
 const rules = [
@@ -27,7 +27,7 @@ const rules = [
 
 const faq = [
   ["Can I play Uno online for free without signing in?", "Yes. Enter a display name to create or join a free PlayUNO room. You don’t need an account or a download."],
-  ["How many people can play?", "Each room supports 2 to 8 players."],
+  ["How many people can play?", <>Each room seats 2 to 8 players, including the host and any bots. To <a className="underline" href="/play-uno-online-with-friends#eight-players">play with eight people</a>, invite seven friends.</>],
   ["Can I play against the computer?", "Yes. Create a room, choose Dumb, Moderate, Hard or Ultimate under Players, then select Add bot and Start game."],
   ["Can two friends play Uno together?", <>Yes. Create a room, invite one friend and start when both names appear. With two players, Reverse works like Skip. See <a className="underline" href="/how-to-play-uno#two-players">who plays next with two players</a>.</>],
   ["Does it work on phones?", "Yes. Open PlayUNO in a browser on your phone, tablet, or computer."],
@@ -46,21 +46,18 @@ export default function HomePage() {
         <HomeSchema />
         <section className="arcade-wrap arcade-hero" aria-labelledby="hero-title">
           <div className="arcade-hero-copy">
-            <h1 id="hero-title" className="arcade-enter">Play UNO online <span>with friends<i aria-hidden="true" className="arcade-cursor" /></span></h1>
-            <p className="arcade-body arcade-enter [--enter-delay:100ms]">Play free with 2 to 8 players in a private room. Share a link with friends or <a className="underline" href="/play-uno-against-computer">play against bots</a>. No login or download required.</p>
-            <div className="arcade-actions arcade-enter [--enter-delay:200ms]">
-              <a href="#quick-start" data-entry-focus="create" className={primary}>Play now <span aria-hidden="true">↗</span></a>
-              <a href="#join" className={ghost}>Join with a code</a>
-            </div>
+            <h1 id="hero-title">Play Uno online <span>for free<i aria-hidden="true" className="arcade-cursor" /></span></h1>
+            <p className="arcade-body">Invite friends or <a className="underline" href="/play-uno-against-computer">play against bots</a> in a private room for 2 to 8 players. No login or download.</p>
+            <QuickStart />
           </div>
-          <figure className="arcade-devices arcade-enter [--enter-delay:300ms]">
+          <figure className="arcade-devices">
             <div aria-hidden="true" className="arcade-glow" />
             <div className="arcade-monitor">
               <div className="arcade-dots" aria-hidden="true"><i /><i /><i /></div>
-              <Image src="/brand/game-desktop.webp" width={2880} height={1800} sizes="(max-width: 767px) 1px, (max-width: 1200px) 50vw, 620px" alt="Three-player desktop match with highlighted playable cards" />
+              <Image src="/brand/game-desktop.webp" width={2880} height={1800} sizes="(max-width: 767px) 1px, (max-width: 1200px) 50vw, 620px" fetchPriority="high" alt="Three-player desktop match with highlighted playable cards" />
             </div>
             <div className="arcade-phone">
-              <Image src="/brand/game-phone.webp" width={780} height={1688} sizes="(max-width: 767px) 144px, 150px" alt="PlayUNO on a phone with an opponent’s message and the discard pile visible" preload />
+              <Image src="/brand/game-phone.webp" width={780} height={1688} sizes="(max-width: 767px) 126px, (max-width: 1416px) 12vw, 170px" alt="PlayUNO on a phone with an opponent’s message and the discard pile visible" loading="eager" fetchPriority="high" />
             </div>
             <div className="arcade-float arcade-float-time arcade-label" aria-hidden="true">◷ 24s</div>
             <div className="arcade-float arcade-float-message arcade-label" aria-hidden="true">Hurry up</div>
@@ -72,8 +69,6 @@ export default function HomePage() {
         <div className="arcade-ticker arcade-label">
           <div className="arcade-ticker-track">{[false, true].map((duplicate) => <div key={String(duplicate)} aria-hidden={duplicate || undefined}>{facts.map((fact) => <span key={fact}>{fact}</span>)}</div>)}</div>
         </div>
-
-        <div className="arcade-wrap arcade-section"><QuickStart /></div>
 
         <section tabIndex={-1} id="how-it-works" className="arcade-band arcade-carbon" aria-labelledby="steps-heading">
           <div className="arcade-wrap arcade-section" data-arcade-reveal>
@@ -110,7 +105,7 @@ export default function HomePage() {
           <div className="arcade-wrap arcade-section" data-arcade-reveal>
             <p className="arcade-kicker">04 / Customize</p>
             <h2 id="rules-heading" className="arcade-heading">House <span>rules</span></h2>
-            <p className="arcade-body">As host, you can adjust these settings before you start a match. <a className="underline" href="/uno-house-rules">Compare Uno house rules</a>.</p>
+            <p className="arcade-body">Try the controls here, then open Rules in your lobby to apply your choices. See <a className="underline" href="/uno-house-rules#stacking">which draw cards stack</a> and <a className="underline" href="/uno-house-rules#seven-zero">how the 7-0 rule moves hands</a>.</p>
             <RulesDemo rules={rules} />
           </div>
         </section>

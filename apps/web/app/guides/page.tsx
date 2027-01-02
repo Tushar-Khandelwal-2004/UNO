@@ -22,6 +22,7 @@ export default function Page() {
       <section>
         <h2 className="arcade-heading">Settle a question midgame</h2>
         <ul className="arcade-body list-disc pl-6 space-y-3">
+          <li><a href="/how-to-play-uno#first-turn">Which cards match a red 5?</a></li>
           <li><a href="/how-to-play-uno#two-players">Who plays after a Reverse with two players?</a></li>
           <li><a href="/uno-house-rules#stacking">Can you put a +4 on a +2?</a></li>
           <li><a href="/uno-house-rules#seven-zero">Which way do hands move after a zero?</a></li>

@@ -131,6 +131,12 @@ async function check() {
       if (hash) assert(links.get(pathname).html.includes('id="' + hash.slice(1) + '"'), pathname + hash);
     }
   }
+  for (const path of ["/how-to-play-uno", "/uno-house-rules", "/play-uno-against-computer", "/play-uno-online-with-friends"]) {
+    const main = links.get(path)?.html.match(/<main\b[^>]*>([\s\S]*?)<section\b/i)?.[1];
+    assert(main && tags(main, "a").some(a => a.href === "/#play-now"), path + " lacks a direct start link before the first section");
+  }
+  const invite = await read("/?room=0ABCDE");
+  assert.deepEqual(tags(invite, "link").filter(l => l.rel === "canonical").map(l => new URL(l.href).href), [origin + "/"]);
   for (const path of ["/room/ABC123", "/room/bad", "/proof/cards"]) {
     const html = await read(path);
     assert(tags(html, "meta").some(m => m.name === "robots" && /noindex.*nofollow/.test(m.content)), path);
