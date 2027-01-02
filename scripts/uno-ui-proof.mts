@@ -71,6 +71,10 @@ async function capture(page: Page, viewport: Viewport, filename: string, screen:
   await expect(page.locator("main")).toHaveAttribute("data-players", String(playerCount));
   if (cards !== undefined) await expect(page.locator("main")).toHaveAttribute("data-hand-size", String(cards));
   await page.waitForTimeout(350);
+  if (cards !== undefined) {
+    // Removing a player can change the discard. The new card is in flight until it lands.
+    await expect(page.locator('[data-layout-role="discard-pile"] [data-card-surface]')).toBeVisible();
+  }
   const metrics = await page.evaluate(() => {
     const rect = (element: Element) => {
       const { left, top, right, bottom, width, height } = element.getBoundingClientRect();
