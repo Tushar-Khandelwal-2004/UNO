@@ -27,7 +27,7 @@ const rules = [
 
 const faq = [
   ["Can I play Uno online for free without signing in?", "Yes. Enter a display name to create or join a free PlayUNO room. You don’t need an account or a download."],
-  ["How many people can play?", "Each room supports 2 to 8 players."],
+  ["How many people can play?", <>Each room seats 2 to 8 players, including the host and any bots. To <a className="underline" href="/play-uno-online-with-friends#eight-players">play with eight people</a>, invite seven friends.</>],
   ["Can I play against the computer?", "Yes. Create a room, choose Dumb, Moderate, Hard or Ultimate under Players, then select Add bot and Start game."],
   ["Can two friends play Uno together?", <>Yes. Create a room, invite one friend and start when both names appear. With two players, Reverse works like Skip. See <a className="underline" href="/how-to-play-uno#two-players">who plays next with two players</a>.</>],
   ["Does it work on phones?", "Yes. Open PlayUNO in a browser on your phone, tablet, or computer."],

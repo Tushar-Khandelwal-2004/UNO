@@ -25,14 +25,14 @@ export const pages = {
   "/play-uno-online-with-friends": {
     name: "Play with friends",
     title: "Play Uno Online With Friends in a Private Room | PlayUNO",
-    description: "Create a private Uno room, invite friends by link or code and reconnect if you drop out. Play alongside Google Meet without showing your hand to the group.",
-    updated: "2026-12-15",
+    description: "Set up a private Uno room for 2 to 8 players. Share one link or join by code, fix connection issues and play over Google Meet without sharing your hand.",
+    updated: "2027-01-02",
   },
   "/play-uno-against-computer": {
     name: "Play against the computer",
     title: "Play Uno Against the Computer Online Free | PlayUNO",
     description: "Start a private Uno game with bots in your browser. Choose from four levels, practice two-player turns or mix friends and bots at a table for up to eight.",
-    updated: "2027-01-01",
+    updated: "2027-01-02",
   },
   "/guides": {
     name: "Uno guides",

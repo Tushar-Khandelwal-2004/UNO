@@ -9,13 +9,13 @@ export const metadata = pageMetadata(path);
 export default function Page() {
   return (
     <Article path={path} title="Play Uno online" accent="with friends"
-      intro="Create one free private room for 2 to 8 players and share the invite link or six character code with your friends. Everyone joins in a browser on a phone or computer without creating an account.">
+      intro="Create a private room for 2 to 8 players. Send a link or a six-character code. Everyone plays free in a phone or desktop browser without an account or download.">
       <div className="arcade-actions mt-5">
-        <a className={primary} href="/#quick-start">Create a room</a>
+        <a className={primary} href="/#play-now">Create a room</a>
         <a className={ghost} href="/#join">Join with a code</a>
       </div>
       <nav aria-label="Room help" className="arcade-body">
-        <a href="#google-meet">Playing on Google Meet</a> · <a href="#join-help">Trouble joining</a> · <a href="#rejoin">Rejoining a game</a>
+        <a href="#eight-players">Eight players</a> · <a href="#google-meet">Google Meet</a> · <a href="#join-help">Trouble joining</a> · <a href="#rejoin">Rejoining a game</a>
       </nav>
       <section>
         <h2 className="arcade-heading">Pick one person to host</h2>
@@ -32,13 +32,18 @@ export default function Page() {
       <section>
         <h2 className="arcade-heading">Join from your own device</h2>
           <Image src="/guide/join-on-mobile.webp" width={332} height={199} alt="Join room form on a phone with the room code filled from an invite link" className="mt-4 h-auto max-w-full rounded-xl" />
-        <p className="arcade-body">Open the invite in the browser you plan to use for the whole game. The link fills in the room code. Enter your display name and select Join room. If you have a code instead, go to Quick start, choose Join and enter both your name and the code.</p>
+        <p className="arcade-body">Open the invite in the browser you plan to use for the whole game. The link fills in the room code. Enter your display name and select Join room. If you have a code instead, go to Quick start, choose Join by code and enter both your name and the code. You can also paste the whole invite link into the Room code field.</p>
         <p className="arcade-body">If a chat app opens links inside its own viewer, you can open the invite in your usual browser before joining. That way you know where to go if you need to return later. Once inside, compare the names in the lobby with the people on your call.</p>
       </section>
       <section>
         <h2 className="arcade-heading">Agree on the rules before starting</h2>
         <p className="arcade-body">The host can open Rules while everyone gathers. Ask whether the group expects to stack draw cards and whether a seven should swap hands. Both options start off. If someone has only played with a physical deck, explain the <a href="/uno-house-rules">house rules and penalty choices</a> before changing them.</p>
         <p className="arcade-body">For a first round on phones, try a longer timer so people have time to find the draw pile and the color picker. With two people you can already start. If you expect four, wait until all four names appear. A new player cannot take an empty seat once the match begins.</p>
+      </section>
+      <section id="eight-players" tabIndex={-1}>
+        <h2 className="arcade-heading">Playing Uno with eight players</h2>
+        <p className="arcade-body">The host takes the first seat, so send the same link to seven friends. Before dealing, open Players and check for 8/8. Read the names too. If someone shows as Offline, wait for them to reconnect so they get a hand.</p>
+        <p className="arcade-body">Bots count toward the limit. If a friend arrives while the lobby is full, use Remove beside a bot and ask your friend to join again. If only six people can make it, you can <a href="/play-uno-against-computer">add two bots</a> or start with six.</p>
       </section>
       <section id="google-meet" tabIndex={-1}>
         <h2 className="arcade-heading">How to play Uno on Google Meet</h2>
