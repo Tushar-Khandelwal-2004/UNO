@@ -84,6 +84,8 @@ The preview job uses the repository’s `CLOUDFLARE_ACCOUNT_ID` and a separate `CL
 
 The [GitHub Actions workflow](.github/workflows/cloudflare.yml) runs tests, type checks, and a Cloudflare build on pull requests to `main`. On pushes to `main`, it deploys the realtime Worker first, checks its health and presence endpoints, then deploys and verifies the frontend.
 
+The [sitemap check](scripts/verify_sitemap.py) compares the deployed URLs and dates with the release, reads robots.txt and checks each public page for HTTP 200, a self canonical and indexing restrictions. A Cloudflare challenge makes the probe inconclusive. Run its offline tests with `python3 -B -m unittest discover -s scripts -p 'test_*.py'`.
+
 ## Contributing
 
 See the [contributing guide](CONTRIBUTING.md) and [code of conduct](CODE_OF_CONDUCT.md).
