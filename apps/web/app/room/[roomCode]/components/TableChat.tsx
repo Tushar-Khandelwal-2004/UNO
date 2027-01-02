@@ -27,13 +27,22 @@ export function TableChat({ messages, open, onClose, onReact, socket }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const panel = useRef<HTMLElement>(null);
   const log = useRef<HTMLDivElement>(null);
-  const following = useRef(true);
+  const lastLine = useRef<HTMLParagraphElement | null>(null);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState<"compact" | "desktop" | null>(null);
   const [error, setError] = useState("");
 
   useLayoutEffect(() => {
-    if (following.current && log.current) log.current.scrollTop = log.current.scrollHeight;
+    const feed = log.current;
+    const previous = lastLine.current;
+    lastLine.current = feed?.querySelector<HTMLParagraphElement>("p:last-child") ?? null;
+    if (!feed) return;
+    // A new message can arrive before the browser dispatches a pending scroll event.
+    // Follow the feed only if the previous last line was still in view.
+    if (!previous || !feed.contains(previous) ||
+        previous.offsetTop + previous.offsetHeight - feed.scrollTop - feed.clientHeight < 4) {
+      feed.scrollTop = feed.scrollHeight;
+    }
   }, [messages]);
 
   useEffect(() => {
@@ -90,7 +99,6 @@ export function TableChat({ messages, open, onClose, onReact, socket }: Props) {
         return;
       }
       // The message broadcast can reach us before the acknowledgement.
-      following.current = true;
       if (log.current) log.current.scrollTop = log.current.scrollHeight;
       if (compact) {
         setDraft("");
@@ -106,11 +114,7 @@ export function TableChat({ messages, open, onClose, onReact, socket }: Props) {
 
   return (<>
     {messages.length > 0 && (
-      <div ref={log} role="log" aria-label="Live chat" tabIndex={0} className={styles.feed}
-        onScroll={({ currentTarget }) => {
-          const { scrollHeight, clientHeight, scrollTop } = currentTarget;
-          following.current = scrollHeight - clientHeight - scrollTop < 4;
-        }}>
+      <div ref={log} role="log" aria-label="Live chat" tabIndex={0} className={styles.feed}>
         {messages.map(message => (
           <p key={message.id}>
             <strong style={{ color: nameColor(message.playerId) }}><bdi>{message.displayName}</bdi> </strong>
