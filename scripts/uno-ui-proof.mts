@@ -545,6 +545,33 @@ async function catchProof(browser: Browser, viewport: Viewport, wild = false) {
   }
 }
 
+async function landingProof(browser: Browser) {
+  const page = await browser.newPage({ viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true });
+  try {
+    await page.goto(webUrl);
+    await expect(page.getByLabel("Your name")).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("button", { name: "Create room" })).toBeInViewport({ ratio: 1 });
+    await page.getByRole("link", { name: "Join by code" }).click();
+    await expect(page.getByRole("textbox", { name: "Room code", exact: true })).toBeFocused();
+    await page.getByRole("link", { name: "New room" }).click();
+    await expect(page.getByLabel("Your name")).toBeFocused();
+
+    await page.getByRole("link", { name: "play against bots", exact: true }).click();
+    await page.getByRole("link", { name: "Start a bot room" }).click();
+    await expect(page.getByLabel("Your name")).toBeFocused();
+    await page.getByLabel("Your name").fill("Practice");
+    await page.getByRole("button", { name: "Create room" }).click();
+    await page.getByLabel("Bot level").selectOption("Moderate");
+    await page.getByRole("button", { name: "Add bot" }).click();
+    await expect(page.getByText("Bot · Moderate")).toBeVisible();
+    await page.getByRole("button", { name: "Start game" }).click();
+    await expect(page.locator("main")).toHaveAttribute("data-screen", "game");
+    await expect(page.locator("main")).toHaveAttribute("data-players", "2");
+  } finally {
+    await page.close();
+  }
+}
+
 async function inviteProof(browser: Browser) {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   try {
@@ -637,6 +664,7 @@ async function run() {
     await expect(page.locator("[data-card-proof]")).toBeVisible();
     await page.screenshot({ path: path.join(output, "cards-all-types-64-80-96.png"), fullPage: true });
     await page.close();
+    await landingProof(browser);
     await inviteProof(browser);
     await resultProof(browser);
     await timerProof(browser);
