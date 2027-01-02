@@ -27,7 +27,7 @@ export function Article({ path, title, accent, intro, children }: Props) {
         <p className="arcade-body">{intro}</p>
         <p className="arcade-label mt-5">Last updated <UpdatedDate path={path} /></p>
         {children}
-        <div className="arcade-actions mt-8"><a href="/#quick-start" className={primary}>Quick start</a></div>
+        <div className="arcade-actions mt-8"><a href={path.startsWith("/play-uno-") ? "#quick-start" : "/#quick-start"} className={primary}>Quick start</a></div>
       </main>
     </LandingChrome>
   );

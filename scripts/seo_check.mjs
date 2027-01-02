@@ -132,6 +132,13 @@ async function check() {
     }
   }
   for (const path of ["/how-to-play-uno", "/uno-house-rules", "/play-uno-against-computer", "/play-uno-online-with-friends"]) {
+    if (path.startsWith("/play-uno-")) {
+      const html = links.get(path).html;
+      const entry = html.match(/<main\b[^>]*>[\s\S]*?<section\b[^>]*id="quick-start"[^>]*>([\s\S]*?)<\/section>/i)?.[1];
+      assert(entry && entry.includes('name="displayName"') && entry.includes('href="#join"'), path + " lacks room controls");
+      assert.equal(tags(html, "section").filter(s => s.id === "quick-start").length, 1);
+      continue;
+    }
     const main = links.get(path)?.html.match(/<main\b[^>]*>([\s\S]*?)<section\b/i)?.[1];
     assert(main && tags(main, "a").some(a => a.href === "/#play-now"), path + " lacks a direct start link before the first section");
   }

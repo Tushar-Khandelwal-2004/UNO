@@ -1,6 +1,6 @@
 import Image from "next/image";
 import { Article } from "../article";
-import { primary } from "../landing-styles";
+import QuickStart from "../landing";
 import { pageMetadata } from "../seo";
 
 const path = "/play-uno-against-computer";
@@ -10,8 +10,8 @@ export default function Page() {
   return (
     <Article path={path} title="Play Uno against" accent="the computer"
       intro="Play solo against one to seven bots in your browser. Enter a nickname, select Create room, then add a bot in the lobby. No invite needed.">
-      <div className="arcade-actions mt-5">
-        <a className={primary} href="/#play-now">Start a bot room</a>
+      <div className="max-w-xl">
+        <QuickStart />
       </div>
       <section>
         <h2 className="arcade-heading">Add your opponents</h2>

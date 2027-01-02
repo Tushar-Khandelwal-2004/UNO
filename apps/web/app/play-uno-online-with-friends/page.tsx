@@ -1,6 +1,6 @@
 import Image from "next/image";
 import { Article } from "../article";
-import { ghost, primary } from "../landing-styles";
+import QuickStart from "../landing";
 import { pageMetadata } from "../seo";
 
 const path = "/play-uno-online-with-friends";
@@ -10,9 +10,8 @@ export default function Page() {
   return (
     <Article path={path} title="Play Uno online" accent="with friends"
       intro="Create a private room for 2 to 8 players. Send a link or a six-character code. Everyone plays free in a phone or desktop browser without an account or download.">
-      <div className="arcade-actions mt-5">
-        <a className={primary} href="/#play-now">Create a room</a>
-        <a className={ghost} href="/#join">Join with a code</a>
+      <div className="max-w-xl">
+        <QuickStart />
       </div>
       <nav aria-label="Room help" className="arcade-body">
         <a href="#eight-players">Eight players</a> · <a href="#google-meet">Google Meet</a> · <a href="#join-help">Trouble joining</a> · <a href="#rejoin">Rejoining a game</a>
