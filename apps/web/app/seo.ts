@@ -18,9 +18,9 @@ export const pages = {
   },
   "/uno-house-rules": {
     name: "Uno house rules",
-    title: "Uno House Rules for Stacking, Seven and Zero | PlayUNO",
+    title: "Uno House Rules: Stacking and the 7-0 Rule | PlayUNO",
     description: "Find out which draw cards stack, who gets your hand after a zero and how a seven works. Compare all six room settings with examples before you deal.",
-    updated: "2026-12-15",
+    updated: "2027-01-02",
   },
   "/play-uno-online-with-friends": {
     name: "Play with friends",

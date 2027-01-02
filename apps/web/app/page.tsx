@@ -105,7 +105,7 @@ export default function HomePage() {
           <div className="arcade-wrap arcade-section" data-arcade-reveal>
             <p className="arcade-kicker">04 / Customize</p>
             <h2 id="rules-heading" className="arcade-heading">House <span>rules</span></h2>
-            <p className="arcade-body">As host, you can adjust these settings before you start a match. <a className="underline" href="/uno-house-rules">Compare Uno house rules</a>.</p>
+            <p className="arcade-body">Try the controls here, then open Rules in your lobby to apply your choices. See <a className="underline" href="/uno-house-rules#stacking">which draw cards stack</a> and <a className="underline" href="/uno-house-rules#seven-zero">how the 7-0 rule moves hands</a>.</p>
             <RulesDemo rules={rules} />
           </div>
         </section>
