@@ -382,7 +382,8 @@ html:has(.arcade-v3)::-webkit-scrollbar { display: none; }
 .arcade-footer-bottom { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; padding-block: 8px; border-top: 1px solid white; }
 
 .arcade-legal { width: min(calc(100% - 32px), 70ch); margin: 0 auto; padding-block: clamp(48px, 8vw, 112px); }
-.arcade-v3 .arcade-legal .arcade-heading { overflow-wrap: anywhere; }
+.arcade-v3 .arcade-legal .arcade-heading { overflow-wrap: anywhere; text-wrap: balance; }
+.arcade-v3 .arcade-legal section[tabindex="-1"]:focus-visible { outline-offset: 6px; }
 .arcade-legal section { margin-top: 32px; }
 .arcade-v3 .arcade-legal h2 { font-size: clamp(24px, 3.2vw, 38px); }
 .arcade-v3 .arcade-legal .arcade-body { max-width: 70ch; font-size: clamp(17px, 2vw, 18px); margin-top: 12px; }

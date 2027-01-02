@@ -8,7 +8,7 @@ export const metadata = pageMetadata(path);
 export default function Page() {
   return (
     <Article path={path} title="Uno" accent="house rules"
-      intro="To play Uno online with stacking or the 7-0 rule, create a room and open Rules before the deal. Enable Stack draw cards, Seven and zero or both. They start off.">
+      intro="To play Uno online with stacking or the 7-0 rule, create a room and open Rules before the deal. Switch on Stack draw cards, Seven and zero or both. Both are off by default.">
       <div className="arcade-actions mt-5">
         <a className={primary} href="/#play-now">Create a room</a>
       </div>
