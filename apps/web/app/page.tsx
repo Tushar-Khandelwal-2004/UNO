@@ -57,7 +57,7 @@ export default function HomePage() {
               <Image src="/brand/game-desktop.webp" width={2880} height={1800} sizes="(max-width: 767px) 1px, (max-width: 1200px) 50vw, 620px" fetchPriority="high" alt="Three-player desktop match with highlighted playable cards" />
             </div>
             <div className="arcade-phone">
-              <Image src="/brand/game-phone.webp" width={780} height={1688} sizes="(max-width: 767px) 126px, (max-width: 1416px) 12vw, 170px" alt="PlayUNO on a phone with an opponent’s message and the discard pile visible" preload />
+              <Image src="/brand/game-phone.webp" width={780} height={1688} sizes="(max-width: 767px) 126px, (max-width: 1416px) 12vw, 170px" alt="PlayUNO on a phone with an opponent’s message and the discard pile visible" loading="eager" fetchPriority="high" />
             </div>
             <div className="arcade-float arcade-float-time arcade-label" aria-hidden="true">◷ 24s</div>
             <div className="arcade-float arcade-float-message arcade-label" aria-hidden="true">Hurry up</div>
