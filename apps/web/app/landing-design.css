@@ -34,7 +34,7 @@
 .arcade-band { border-block-start: 1px solid #fff; }
 .arcade-carbon { background: #29292a; border-bottom: 1px solid white; }
 .arcade-split { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-items: center; gap: clamp(24px,5vw,72px); }
-.arcade-header { position: sticky; top: 0; z-index: 10; padding-top: 12px; }
+.arcade-header { background: #000; position: sticky; top: 0; z-index: 10; padding-top: 12px; }
 .arcade-bar {
   position: relative;
   display: flex;
@@ -61,11 +61,11 @@
   align-items:center;
   min-height: calc(100svh - 76px);
   gap: 24px;
-  padding-block: 48px 72px;
+  padding-block: 32px 48px;
 }
-.arcade-hero-copy { display:grid; gap:20px; justify-items:start; }
+.arcade-hero-copy { display:grid; min-width:0; gap:16px; justify-items:start; }
 .arcade-hero h1 {
-  font-size: clamp(34px,4.5vw,70px);
+  font-size: clamp(32px,4vw,60px);
   font-weight:700;
   line-height:.94;
   letter-spacing: -.025em;
@@ -94,11 +94,9 @@
 .arcade-ticker-track, .arcade-ticker-track > div { display:flex; width:max-content; }
 .arcade-ticker span { padding-inline:32px; white-space:nowrap; }
 .arcade-ticker span::after { content:"✦"; color:#f7c948; padding-left:32px; }
-.arcade-quick { grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr); }
-.arcade-terminal { background:#29292a; }
+.arcade-terminal { background:#202427; padding:4px 20px 20px; }
 .arcade-terminal input { min-height:48px; }
-.arcade-terminal [aria-current="true"] { background:white; color:black; text-decoration:none; }
-.arcade-terminal .arcade-submit { justify-self:start; }
+.arcade-terminal a { color:#f7c948; }
 .arcade-terminal .arcade-submit:disabled { background:#f7c948; color:#000; opacity:.75; cursor:not-allowed; }
 .arcade-steps { position:relative; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:32px; margin-top:28px; }
 .arcade-steps::before { content:""; position:absolute; top:104px; inset-inline:0; height:1px; background:white; }
@@ -162,7 +160,7 @@
   .arcade-desktop-nav, .arcade-bar .arcade-nav-cta { display:none; }
   .arcade-mobile-nav { display:block; }
   .arcade-hero { grid-template-columns:1fr; min-height:0; padding-block:32px 24px; gap:16px; }
-  .arcade-hero h1 { font-size:clamp(36px,8.5vw,60px); }
+  .arcade-hero h1 { font-size:clamp(30px,9.8vw,60px); }
   .arcade-hero-copy { gap:12px; }
   .arcade-monitor { display:none; }
   .arcade-devices { width:min(100%,280px); margin:0 auto; padding:0; display:grid; place-items:center; }
@@ -253,8 +251,7 @@
   .arcade-section { padding-block:24px; }
   .arcade-devices { margin:auto; padding:0; }
   .arcade-phone { width:126px; }
-  .arcade-terminal { padding:12px; }
-  .arcade-terminal > div { margin-bottom:10px; }
+  .arcade-terminal { padding:0 12px 12px; }
   .arcade-terminal form { gap:8px; }
   .arcade-steps li { grid-template-columns:48px minmax(0,1fr) auto; gap:2px 8px; padding:8px 0; align-items:center; }
   .arcade-numeral { grid-column:1; grid-row:1 / span 2; font-size:35px; }

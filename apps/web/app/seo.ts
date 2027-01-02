@@ -6,9 +6,9 @@ export const origin = "https://playuno.xyz";
 export const pages = {
   "/": {
     name: "PlayUNO",
-    title: "Play Uno Online Free, No Login or Download | PlayUNO",
-    description: "Play Uno online free in a private room for 2 to 8 players. Invite friends by link or add bots. Pick house rules on mobile or desktop. No login or download.",
-    updated: "2027-01-01",
+    title: "Play Uno Online for Free With Friends or Bots | PlayUNO",
+    description: "Play Uno online for free, no login or download. Start a private room for 2 to 8 players, invite friends by link or add bots. Pick your own house rules.",
+    updated: "2027-01-02",
   },
   "/how-to-play-uno": {
     name: "How to play Uno",

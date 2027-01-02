@@ -93,7 +93,6 @@ body:has(.arcade) { overflow: visible; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .arcade-enter { animation: arcade-enter 700ms var(--enter-delay, 0ms) cubic-bezier(.2, .75, .25, 1) both; }
   .arcade-reveal { animation: arcade-enter 650ms cubic-bezier(.2, .75, .25, 1) both; }
   .arcade-cursor { animation: arcade-blink 1.35s steps(1, end) infinite; }
   .arcade-prompt-letter { animation: arcade-appear 1ms calc(var(--letter) * 26ms) both; }

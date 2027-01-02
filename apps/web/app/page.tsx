@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import QuickStart from "./landing";
 import { LandingChrome, profile } from "./landing-chrome";
-import { ghost, primary } from "./landing-styles";
+import { primary } from "./landing-styles";
 import { CardFan, CatchScene, TableScene } from "./landing-scenes";
 import RulesDemo from "./landing-rules";
 
@@ -12,8 +12,8 @@ export const metadata = pageMetadata("/");
 
 const steps = [
   { title: "Make a room", description: "Enter a display name and create a private lobby." },
-  { title: "Share the code", description: "Send the invite link or the room’s six character code to your friends." },
-  { title: "Play", description: "Pick your house rules and start once at least two players have joined." },
+  { title: "Fill the seats", description: "Share the invite link or six-character code with friends. To play solo, choose Add bot in the lobby." },
+  { title: "Play", description: "Choose house rules and select Start game with 2 to 8 players, including bots." },
 ];
 
 const rules = [
@@ -46,21 +46,18 @@ export default function HomePage() {
         <HomeSchema />
         <section className="arcade-wrap arcade-hero" aria-labelledby="hero-title">
           <div className="arcade-hero-copy">
-            <h1 id="hero-title" className="arcade-enter">Play UNO online <span>with friends<i aria-hidden="true" className="arcade-cursor" /></span></h1>
-            <p className="arcade-body arcade-enter [--enter-delay:100ms]">Play free with 2 to 8 players in a private room. Share a link with friends or <a className="underline" href="/play-uno-against-computer">play against bots</a>. No login or download required.</p>
-            <div className="arcade-actions arcade-enter [--enter-delay:200ms]">
-              <a href="#quick-start" data-entry-focus="create" className={primary}>Play now <span aria-hidden="true">↗</span></a>
-              <a href="#join" className={ghost}>Join with a code</a>
-            </div>
+            <h1 id="hero-title">Play Uno online <span>for free<i aria-hidden="true" className="arcade-cursor" /></span></h1>
+            <p className="arcade-body">Invite friends or <a className="underline" href="/play-uno-against-computer">play against bots</a> in a private room for 2 to 8 players. No login or download.</p>
+            <QuickStart />
           </div>
-          <figure className="arcade-devices arcade-enter [--enter-delay:300ms]">
+          <figure className="arcade-devices">
             <div aria-hidden="true" className="arcade-glow" />
             <div className="arcade-monitor">
               <div className="arcade-dots" aria-hidden="true"><i /><i /><i /></div>
-              <Image src="/brand/game-desktop.webp" width={2880} height={1800} sizes="(max-width: 767px) 1px, (max-width: 1200px) 50vw, 620px" alt="Three-player desktop match with highlighted playable cards" />
+              <Image src="/brand/game-desktop.webp" width={2880} height={1800} sizes="(max-width: 767px) 1px, (max-width: 1200px) 50vw, 620px" fetchPriority="high" alt="Three-player desktop match with highlighted playable cards" />
             </div>
             <div className="arcade-phone">
-              <Image src="/brand/game-phone.webp" width={780} height={1688} sizes="(max-width: 767px) 144px, 150px" alt="PlayUNO on a phone with an opponent’s message and the discard pile visible" preload />
+              <Image src="/brand/game-phone.webp" width={780} height={1688} sizes="(max-width: 767px) 126px, (max-width: 1416px) 12vw, 170px" alt="PlayUNO on a phone with an opponent’s message and the discard pile visible" preload />
             </div>
             <div className="arcade-float arcade-float-time arcade-label" aria-hidden="true">◷ 24s</div>
             <div className="arcade-float arcade-float-message arcade-label" aria-hidden="true">Hurry up</div>
@@ -72,8 +69,6 @@ export default function HomePage() {
         <div className="arcade-ticker arcade-label">
           <div className="arcade-ticker-track">{[false, true].map((duplicate) => <div key={String(duplicate)} aria-hidden={duplicate || undefined}>{facts.map((fact) => <span key={fact}>{fact}</span>)}</div>)}</div>
         </div>
-
-        <div className="arcade-wrap arcade-section"><QuickStart /></div>
 
         <section tabIndex={-1} id="how-it-works" className="arcade-band arcade-carbon" aria-labelledby="steps-heading">
           <div className="arcade-wrap arcade-section" data-arcade-reveal>
