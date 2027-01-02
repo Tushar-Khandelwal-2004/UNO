@@ -1,4 +1,6 @@
 import { Article } from "../article";
+import { Card } from "../landing-scenes";
+import { primary } from "../landing-styles";
 import { pageMetadata } from "../seo";
 
 const path = "/how-to-play-uno";
@@ -8,20 +10,31 @@ export default function Page() {
   return (
     <Article path={path} title="How to" accent="play Uno"
       intro="Win a round of Uno by playing the last card in your hand before anyone else does. On your turn, match the color, number or symbol on the pile, play a Wild or draw.">
+      <div className="arcade-actions mt-5">
+        <a className={primary} href="/#play-now">Play Uno online</a>
+      </div>
       <nav aria-label="Rules by topic" className="arcade-body">
-        <a href="#action-cards">Action cards</a> · <a href="#call-uno">Calling Uno</a> · <a href="#two-players">Two player rules</a>
+        <a href="#first-turn">First turn</a> · <a href="#action-cards">Action cards</a> · <a href="#call-uno">Calling Uno</a> · <a href="#two-players">Two player rules</a>
       </nav>
       <section>
         <h2 className="arcade-heading">Set up the table</h2>
-        <p className="arcade-body">You need 2 to 8 players. One person creates a private room and sends the invite to the others. If you are still trying to get everyone into the same lobby, follow the <a href="/play-uno-online-with-friends">room setup instructions</a> first.</p>
+        <p className="arcade-body">You need 2 to 8 players. Create a private room and <a href="/play-uno-online-with-friends">invite friends</a>. To practice on your own, <a href="/play-uno-against-computer">add a bot</a> as the second player.</p>
         <p className="arcade-body">The host starts the round. PlayUNO deals seven cards to each player by default and turns over a number card in the middle. That card starts the discard pile. The pile beside it holds the cards you can draw. Look for the current player indicator before reaching for either pile.</p>
         <p className="arcade-body">Imagine you sit between Jo and Mia. If the order starts with you, then Jo, then Mia, you normally get another turn after Mia. A Skip, a Reverse or a draw penalty can change who goes next. Watch the table even when you have just played.</p>
       </section>
-      <section>
-        <h2 className="arcade-heading">Read the top card</h2>
-        <p className="arcade-body">Say the first card is a red 5. Drag a highlighted card from your hand onto the discard pile with your finger or mouse. Here are three different ways you could open.</p>
-        <ul className="arcade-body list-disc pl-6"><li>A red 9 matches the color. Jo now needs red, a 9 or a Wild.</li><li>A blue 5 matches the number. You have changed the color to blue without spending a Wild.</li><li>A red Skip matches the color and costs Jo a turn. Mia can now play a green Skip because the symbols match.</li></ul>
-        <p className="arcade-body">A green Reverse would fail on that red Skip. Both cards do something special, but their symbols differ. If the pile shows a Wild, look for the color the player picked. The color underneath the Wild no longer matters.</p>
+      <section id="first-turn" tabIndex={-1}>
+        <h2 className="arcade-heading">Which cards match a red 5?</h2>
+        <p className="arcade-body">On your first turn, drag a highlighted card onto the discard pile with your finger or mouse. Suppose the top card is a red 5 and you hold a red 9, a blue 5 and a green 8. Which two can you play?</p>
+        <div className="my-4 flex justify-center gap-3" aria-hidden="true">
+          <div className="w-1/5 max-w-20"><Card color="red" value={9} /></div>
+          <div className="w-1/5 max-w-20"><Card color="blue" value={5} /></div>
+          <div className="w-1/5 max-w-20"><Card color="green" value={8} /></div>
+        </div>
+        <details className="rounded-xl border border-white/40 px-4">
+          <summary className="cursor-pointer py-3 font-bold text-uno-accent">Check your answer</summary>
+          <p className="arcade-body pb-4">The red 9 matches the color. The blue 5 matches the number and changes the active color to blue. Keep the green 8 because it matches neither.</p>
+        </details>
+        <p className="arcade-body">A red Skip also works on a red 5. Jo misses a turn and Mia can play a green Skip because the symbols match. A green Reverse would fail on that red Skip because the symbols differ.</p>
       </section>
       <section>
         <h2 className="arcade-heading">What happens when you draw</h2>

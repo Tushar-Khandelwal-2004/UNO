@@ -1,6 +1,6 @@
 const colors = { red: "#f13a43", yellow: "#ffdb34", green: "#0bb96c", blue: "#258be8" };
 
-function Card({ color, value }: { color: keyof typeof colors; value: number }) {
+export function Card({ color, value }: { color: keyof typeof colors; value: number }) {
   return (
     <svg viewBox="0 0 90 126" aria-hidden="true">
       <rect x="1" y="1" width="88" height="124" rx="12" fill={colors[color]} stroke="white" strokeWidth="2" />

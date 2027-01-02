@@ -12,9 +12,9 @@ export const pages = {
   },
   "/how-to-play-uno": {
     name: "How to play Uno",
-    title: "How to Play Uno: Cards and Rules for 2 Players | PlayUNO",
+    title: "How to Play Uno: Rules for 2 to 8 Players | PlayUNO",
     description: "Learn how to match cards, draw, call Uno and win a round. See each action card in play and find out why Reverse gives you another turn with two players.",
-    updated: "2026-12-15",
+    updated: "2027-01-02",
   },
   "/uno-house-rules": {
     name: "Uno house rules",
@@ -38,7 +38,7 @@ export const pages = {
     name: "Uno guides",
     title: "Uno Guides for Players and Room Hosts | PlayUNO",
     description: "Choose a guide to learn your first turn, settle a draw card dispute or invite friends to a private room. See the rules that apply when you play on PlayUNO.",
-    updated: "2027-01-01",
+    updated: "2027-01-02",
   },
   "/about": {
     name: "About PlayUNO",
